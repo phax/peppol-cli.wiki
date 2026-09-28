@@ -33,7 +33,7 @@ Mostly yes — it is the right base and should be reused rather than replaced. T
 
 | Gap | Plan |
 |-----|------|
-| Per-user config file discovery | `ph-config` looks at the classpath, the working directory and whatever `config.file` points at. It has no notion of XDG or `%APPDATA%`. The CLI resolves the path itself (rules below) and feeds the result in. |
+| Per-user config file discovery | `ph-config` looks at the classpath, the working directory and whatever `config.file` points at. It has no notion of XDG or `%APPDATA%`. The CLI resolves the path itself (rules below) and feeds the result in — though a concrete design for solving this **upstream in `ph-config`** is proposed in [Library Gaps](Library-Gaps), which would serve every CLI in the ecosystem. |
 | `--config <file>` as a command line option | Must be turned into the `config.file` system property, or into an explicitly constructed source. |
 | Secret separation and permission checks | No concept of a "secret" source, no file-permission warning, no redaction in diagnostics. All CLI responsibilities. |
 | Provenance reporting for `config show` | Values carry a priority, but presenting "this value came from this file" is our own output code. `> TODO(verify): how much provenance ConfiguredValue / IConfigurationSource expose, to see how much of config show comes for free` |
@@ -101,12 +101,12 @@ that the common case needs no user configuration at all.
 | Group | Keys (proposed) |
 |-------|-----------------|
 | Active selection | `peppol.cli.profile`, `peppol.cli.network` |
-| Network profile | `peppol.cli.network.<net>.sml.zone`, `.sml.management.url`, `.directory.url`, `.truststore.path`, `.truststore.password` |
+| Network profile | `peppol.cli.network.<net>.sml.zone`, `.sml.management.url`, `.directory.url`, `.truststore.path`, `.truststore.password`. Defaults come from `peppol-commons`: the **SMP trust store** (`PeppolTrustStores.Config2025.TRUSTSTORE_SMP_PRODUCTION` / `TRUSTSTORE_SMP_TEST`) is used for SMP, SML and Directory connections alike — one current G3/PKCS12 trust store rather than several. These keys exist only to override it. |
 | Own key material | `peppol.cli.keystore.path`, `.type`, `.password`, `.key.alias`, `.key.password` — used for SML/SMP write operations and TLS client authentication |
 | Truststore override | `peppol.cli.truststore.path`, `.type`, `.password` |
 | SMP write | `peppol.cli.smp.url`, `.auth.type`, `.username`, `.password` |
 | Phorm | `peppol.cli.phorm.url`, `peppol.cli.phorm.token` |
-| Directory | `peppol.cli.directory.url` (defaults from the network profile) |
+| Directory | `peppol.cli.directory.url` (defaults from the network profile). Indexing additionally needs a client certificate — reuse `peppol.cli.keystore.*` rather than introducing a second keystore, unless a separate Directory certificate is genuinely required. `> TODO(verify): whether the Directory indexer accepts the same SMP certificate used for SML operations.` |
 | Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
 | HTTP | `peppol.cli.http.connect.timeout`, `.read.timeout`, `.retries` |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
@@ -133,10 +133,19 @@ Notes grounded in verified source:
   `> TODO(verify): ESML also has a DEVELOPMENT_LOCAL entry (zone smj.peppolcentral.org., http://localhost:8080). Should the CLI expose a third built-in profile for it, or is a user-defined profile the right way?`
 - The user-defined profile keys stay in place for private test environments, since `ESML`'s companion `SMLInfo`
   is builder-based and supports custom SMLs.
-- **Note a possible collision:** `SMPClientConfiguration` in `smp-client-base` has its own `ph-config`-based
-  configuration, reading `application.properties` with a `smp-client.properties` fallback, including its own
-  trust store keys. The CLI must decide whether to configure the SMP client programmatically from its own keys
-  or to let that mechanism read the same files. `> TODO(decide): pick one, because two config mechanisms silently reading different files is a support nightmare.`
+- **Note a real collision — three libraries bring their own `ph-config` configuration:**
+
+  | Library | Its own configuration | Keys |
+  |---------|----------------------|------|
+  | `smp-client-base` | `SMPClientConfiguration` — reads `application.properties` with an `smp-client.properties` fallback | trust store type/path/password |
+  | `phoss-directory-client` | `PDClientConfiguration` | `pdclient.keystore.path` / `.type` / `.password` / `.key.alias` / `.key.password`, plus HTTP timeouts and proxy |
+  | `phorm` (server side) | its own properties | `phorm.api.requiredtoken` etc. — not the CLI's concern, but the token must match |
+
+  Since all of them sit on `ph-config`, they will happily read the *same* `application.properties` the CLI might
+  use, which means a key set in one place could silently configure something else. The CLI should configure each
+  client **programmatically** from its own `peppol.cli.*` keys rather than letting these mechanisms discover files
+  on their own — one visible configuration surface, one `peppol config show`.
+  `> TODO(decide): confirm the programmatic approach, and check whether each client actually allows full programmatic configuration or falls back to its own config in places.`
 - `> TODO(decide): which authentication schemes the SMP write commands must support. Different SMP implementations differ here, and it drives the .auth.type key.`
 
 ## Secrets

@@ -34,6 +34,10 @@ project's control.
 
 Straightforward, and most of the correctness lives here because most of the logic is local.
 
+- **Check digits.** Verified vectors to use directly: `4035600210708` and `5790000435975` are checksum-valid GLNs;
+  `7315458756324` is not (GS1 yields 8, the value carries 4) despite being a commonly-circulated Peppol test
+  identifier. That last case is the important test — it must produce a *warning at exit 0* by default, and exit 4
+  only under `--strict-check-digits`.
 - **Identifiers.** Table-driven tests over valid and invalid values per scheme: length limits, character sets,
   the `NNNN:` prefix rule, case folding, both document type schemes including the wildcard form, and strict
   versus lax factory behaviour. Every rejection asserts *which* rule rejected it, not merely that it failed.
@@ -47,14 +51,19 @@ Straightforward, and most of the correctness lives here because most of the logi
   be rejected with the specific rule cited; the four example URLs the spec calls valid must each be accepted.
 - **Endpoint validity windows.** `ServiceActivationDate` in the future and `ServiceExpirationDate` in the past must
   both make an endpoint unusable, with a missing date meaning unbounded. Tested at a fixed evaluation date.
-- **Code lists.** Counts and spot checks per kind, deprecation flags, and an assertion that every generated enum
-  reports the same `CODE_LIST_VERSION` (currently `"9.7"`) — that catches a partial regeneration.
+- **Code lists.** Counts and spot checks per kind, and the three-valued state (`active`/`deprecated`/`removed`)
+  surfacing correctly. **Do not assert that the per-kind `CODE_LIST_VERSION` values match each other** — each code
+  list is versioned independently, so they are legitimately allowed to differ and such a test would fail for a
+  correct library. Assert instead that each version is reported, and reported against the right kind.
 - **Alias resolution.** A slugified display name resolves to the expected full identifier; an **ambiguous** alias
   (one of the 16 duplicated display names in v9.7) exits 2 and lists both candidates rather than picking one; and
   the resolved full identifier appears in the output. The ambiguity test is the important one — it is the case
   that would otherwise silently return the wrong document type.
-- **A consistency test between the two transport profile enums**, `EPredefinedTransportProfileIdentifier` and
-  `ESMPTransportProfile`, since nothing else keeps them in agreement (see [Library Gaps](Library-Gaps) #10).
+- **Transport profiles: assert the right enum is used for the right question**, and explicitly **do not** assert
+  that the two enums agree. `EPredefinedTransportProfileIdentifier` is the Peppol code list (what Peppol allows);
+  `ESMPTransportProfile` is a multi-network collection covering other networks too. They legitimately differ, so an
+  equality test would fail against a correct library. Test instead that Peppol validation rejects a profile that
+  exists only in the multi-network enum.
 - **Document detection.** Sample documents → expected syntax, Customization ID and derived VESID, including
   SBDH- and XHE-wrapped inputs. `peppol-testfiles` is the obvious source of sample documents.
 - **Config resolution.** The full precedence chain asserted layer by layer: command line over system property
@@ -79,6 +88,11 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   four different exit codes and are the single most likely place to get the mapping wrong.
 - **DNS.** A stub resolver returning prepared NAPTR results, plus the failure shapes: NXDOMAIN, a NAPTR record
   with no usable service, a timeout, and a malformed record.
+- **Directory.** Stub the search endpoint with recorded result lists, validated against the shipped
+  `directory-search-result-list-v1.xsd`. Required failure cases: an empty query (HTTP 400 → exit 2), paging past
+  the 1000-result cap (HTTP 400), and **HTTP 429 with `Retry-After: 2`** — the last one must prove the client backs
+  off and honours the header rather than retrying immediately, because a bulk run that ignores it will get the user
+  rate-limited in production.
 - **Certificates.** A small, committed test PKI — self-signed root, intermediate, leaf — so chain validation,
   expiry and revocation handling can be tested deterministically. Includes an already-expired leaf and a
   not-yet-valid leaf, generated at fixed dates rather than relative to "now".

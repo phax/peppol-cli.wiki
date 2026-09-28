@@ -14,12 +14,15 @@ explicitly rather than implying reuse.
 |---|---|---|---|
 | `peppol id validate <id>` | Validate a participant identifier: scheme syntax, value syntax, length limits, allowed character set. | proposed | `peppol-id`: `PeppolIdentifierFactory` (`isParticipantIdentifierSchemeValid`, `isParticipantIdentifierValueValid`); rule constants in `PeppolIdentifierHelper`. Strict and lax factories both exist — expose the choice as a flag. |
 | `peppol id normalise <id>` | Print the canonical form, applying case folding where the scheme is case-insensitive. | proposed | `IIdentifierFactoryBase.getUnifiedValue`; the factory only folds case for schemes reported as case-insensitive, so the command should say which rule applied. |
-| `peppol id check-value <id>` | Scheme-specific *semantic* value validation, including check digits. | proposed | `peppol-id-checks`: `IdentifierValidator.isValidParticipantIdentifier` over the `IParticipantIdentifierValidatorSPI`. **Only two validators are registered today** — Norwegian organisation number (mod-11) and Belgian (mod-97). **There is no GLN check-digit validator anywhere in peppol-commons.** Adding one means a new SPI implementation. `> TODO(verify): is GLN (ICD 0088) check-digit validation actually wanted, and is it legitimate to reject an identifier on that basis, or should it only warn?` |
+| `peppol id check-value <id>` | Scheme-specific *semantic* value validation, including check digits. | proposed | `peppol-id-checks`: `IdentifierValidator.isValidParticipantIdentifier` over the `IParticipantIdentifierValidatorSPI`. Two validators are registered today — Norwegian organisation number (mod-11) and Belgian (mod-97). For **GLN (ICD 0088)** the check digit algorithm already exists in `ph-masterdata` as `GTINValidator.isValidGLN` (GLN = GTIN-13, GS1 mod-10), and `peppol-id-checks` already depends on `ph-masterdata` — it is simply not wired into the SPI. See [Library Gaps](Library-Gaps) #1. |
+| Check-digit failures **warn** rather than reject | A failed check digit is reported as a warning at exit 0, not as a validation failure. | proposed | **Evidence for this default, found while verifying:** the widely-circulated Peppol test identifier `0088:7315458756324` is **not** a checksum-valid GLN — the GS1 algorithm yields check digit 8, the identifier carries 4. (By contrast `0088:4035600210708` and `0088:5790000435975` do validate.) Test and demo identifiers under ICD 0088 are therefore not reliably real GLNs, so rejecting on check digit would break legitimate test workflows and make the tool unusable on the test network. Proposal: warn by default, and offer `--strict-check-digits` to turn warnings into exit 4 for those who want it. |
 | `peppol id scheme <icd>` | Look up an ISO 6523 ICD: scheme ID, name, and whether it is deprecated. | proposed | `peppol-id`: `PeppolParticipantIdentifierSchemeManager` (`getSchemeOfISO6523Code`, `isSchemeWithISO6523CodeDeprecated`), backed by the generated `EPredefinedParticipantIdentifierScheme` (code list version 9.7). Deprecation flagging comes for free. |
 | `peppol id country <id>` | Derive the participant's country from the ICD and value where that is possible. | proposed | `peppol-id-checks`: `PeppolParticipantCountryHelper` (handles GLN, GS1, EU VAT incl. the `EL`/`XI` prefixes, IBAN). Needs `ph-masterdata`. Must be explicit that this is a derivation, not authoritative registry data. |
 | `peppol id inspect <doctype-id>` | Decompose a document type identifier into root namespace, local name, customization ID and version. | proposed | `peppol-id`: `PeppolDocumentTypeIdentifierParts` / `PeppolGenericDocumentTypeIdentifierParts` (`extractFromString`). Two schemes exist — `busdox-docid-qns` and `peppol-doctype-wildcard` — and the wildcard form has its own separator (`@`) and indicator (`*`); the output must make clear which was parsed. |
 | `peppol id inspect <process-id>` | Validate and display a process identifier. | proposed | `PeppolIdentifierFactory.isProcessIdentifierValueValid`; predefined values via `PredefinedProcessIdentifierManager`. |
-| `peppol id seat <value>` | Validate a Seat ID against its format. | proposed | Format is verified: `PeppolIdentifierHelper.REGEX_SEAT_ID = "P[A-Z]{2}[0-9]{6}"`. Related to `peppol cert seat-id` below. |
+| `peppol id seat <value>` | Validate a Seat ID and show its parts. | proposed | `PeppolIdentifierHelper.REGEX_SEAT_ID = "P[A-Z]{2}[0-9]{6}"`, i.e. `P` + 2-letter country code + 6-digit Main ID; `SPIDHelper.getMainIDFromSeatID` extracts the Main ID. Related to `peppol cert seat-id`. |
+| `peppol id spid <value>` | Validate and decompose a Service Provider ID. | proposed | `SPIDHelper` (all `@since 12.6.1`): `isValidSPID`, plus `getMainID`, `getUseCaseID` and `getServiceProviderSuffix`. Verified format `MainID[-UseCaseID[.ServiceProviderSuffix]]` — Main ID exactly 6 digits; Use Case ID 3–12 of `[0-9A-Z_]`; suffix 3–24 of `[0-9A-Z-._~]`; the latter two are matched case-insensitively. Also `isValidMainID` / `isValidUseCaseID` / `isValidServiceProviderSuffix` for checking a part on its own. |
+| SPIS scheme awareness | Recognise service provider participant identifiers. | proposed | The SPIS scheme is ICD **0242** ("OpenPeppol Service Provider Identification Scheme", OpenPeppol AISBL, `ACTIVE` since code list 9.3); `SPIDHelper.SPIS_PARTICIPANT_ID_SCHEME` exposes it. So `peppol id validate 0242:...` should route the value through SPID validation rather than generic syntax checks — a nice example of the scheme-specific validation in `id check-value`. |
 
 ## DNS / Discovery
 
@@ -46,13 +49,9 @@ previously open here, and the answer shapes this whole area:
 > determines *which* SMP's data the caller may touch.
 
 So there are two distinct classes of command: things any user can do against DNS, and things only an SMP operator
-can do against their own SML records. Conflating them would be misleading, so the CLI should not.
-
-### Not available: looking up a third party's registration via the SML
-
-`peppol sml query participant <someone-else's-id>` **cannot be implemented.** The only public discovery path is
-DNS, which is what `peppol dns resolve` already does. The `sml` area must not offer a command that implies
-otherwise; `peppol sml query` should either not exist or be an explicit alias that says it is doing a DNS lookup.
+can do against their own SML records. Conflating them would be misleading, so the CLI should not. Looking up a
+*third party's* registration through the SML is therefore not possible and is listed under
+[Rejected features](Feature-Catalogue#rejected-features); use `peppol dns resolve` instead.
 
 ### Available to an authenticated SMP operator
 
@@ -71,8 +70,7 @@ conforming to WS-I BP 1.1 and BSP 1.0.
 | `peppol sml participant list` | List every participant registered against your SMP, following pages. | proposed | **`List()` exists**, and is described as being for synchronisation. Input `PageRequest` (SMP ID plus optional `NextPageIdentifier`); output `ParticipantIdentifierPage` with the next page identifier if any. Maps onto the `--all` / `--max-items` pagination convention in [CLI Conventions](CLI-Conventions). **Spec caveat to surface in the output:** the underlying data may change between page requests, so a paged result "may not represent a consistent set of data" — a sync tool must not present it as an atomic snapshot. |
 | `peppol sml migrate prepare <id>` | Step 1 of a migration, run on the **old** SMP: generate and register a migration key. | proposed | `PrepareToMigrate()`, input `MigrationRecord` (SMP ID, participant identifier, migration key). Only the SMP currently publishing that participant may call it. The key then travels to the new SMP out of band — the spec explicitly defines no interface for that. |
 | `peppol sml migrate complete <id> --key <key>` | Step 2, run on the **new** SMP: take over, which repoints DNS. | proposed | `Migrate()`. `PrepareToMigrate()` must have been called with the same key or this fails. After success the participant resolves to the new SMP. |
-| `peppol sml migrate key` | Generate a migration key that satisfies the rules. | proposed | Verified spec rules (§2.2): 8–24 characters; at least 2 lowercase, 2 uppercase and 2 digits; at least 2 from `@ # $ % ( ) [ ] { } * ^ - ! ~ | + =`; no whitespace. A generator is worth having because hand-made keys routinely fail one clause. **See [Library Gaps](Library-Gaps) #15 — the spec contradicts itself here and peppol-commons is more permissive than the spec.** |
-| Certificate rollover | | **rejected for now** | SML 1.3.0 defines no certificate-change operation. Earlier drafts of this page speculated one existed; it does not. If BDMSL offers one as an implementation extension it is out of spec, and the CLI should not present an extension as though it were standard. `> TODO(verify): does BDMSL expose non-spec operations (certificate change, SMP listing) that are worth supporting explicitly as extensions?` |
+| `peppol sml migrate key` | Generate a migration key that satisfies the rules. | proposed | Verified spec rules (§2.2): 8–24 characters; at least 2 lowercase, 2 uppercase and 2 digits; at least 2 from `@ # $ % ( ) [ ] { } * ^ - ! ~ | + =`; no whitespace. A generator is worth having because hand-made keys routinely fail one clause. **See [Library Gaps](Library-Gaps) #10 — the spec contradicts itself here and peppol-commons is more permissive than the spec.** |
 | Fault-to-exit-code mapping | | proposed | The spec defines exactly four faults, which map cleanly: `notFoundFault` → 3, `unauthorizedFault` → 7, `badRequestFault` → 2, `internalErrorFault` → 5. All four share the action URI `http://busdox.org/2010/02/locator/fault` and SOAP `Code` = `Sender`. This is a rare case where the exit-code mapping is fully determined by the spec. |
 
 ## SMP — read
@@ -153,11 +151,36 @@ Requires SMP credentials, and a `--dry-run` plus confirmation for everything.
 
 ## Directory
 
+All details verified against `phoss-directory` (0.19.1-SNAPSHOT). Two separate REST interfaces are involved, with
+very different access requirements — the search API is public, the indexer API needs a client certificate.
+
+### Search (public)
+
+Endpoint shape `{directory URL}/search/1.0/{format}`, where format is `xml` (the default) or `json`
+(`EPDOutputFormat`). Directory URL comes from `EPeppolNetwork`.
+
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
-| `peppol dir search <query>` | Search the Peppol Directory by name, country, identifier or free text. | proposed | Directory URL from `EPeppolNetwork` (`https://test-directory.peppol.eu` / `https://directory.peppol.eu`, quoted from source). `> TODO(verify): the Directory's search API — endpoint paths, query parameters, response formats and paging. No Directory client class was found in peppol-commons, so this may need its own thin HTTP client.` |
-| `peppol dir businesscard <participant-id>` | Fetch and display a participant's business card. | proposed | `peppol-directory-businesscard`: `PDBusinessCard`, `PDBusinessEntity`, `PDContact`, `PDName`, marshallers, and `EBusinessCardVersion` — the data model and parsing exist for v1/v2/v3. `> TODO(verify): whether the card is fetched from the participant's SMP or from the Directory, and which URL pattern applies.` |
+| `peppol dir search <query>` | Free-text search. | proposed | Maps to the `q` query field. |
+| `peppol dir search --name --country --participant …` | Field-specific search, repeatable per field. | proposed | Verified field names (`EPDSearchField`): `q`, `participant`, `name`, `country`, `geoinfo`, `identifierScheme`, `identifierValue`, `website`, `contact`, `addinfo`, `regdate`, `doctype`. Multiple values per field are supported as repeated parameters. **At least one term is required** — an empty query returns HTTP 400 "No valid query term provided!", which maps to exit 2. `> TODO(verify): ESearchOperator / ESearchOperatorText exist in the publisher, so fields appear to support operators (exact, partial, ranges?). The exact query syntax for expressing an operator over the REST API needs confirming before the CLI exposes it.` |
+| Paging | `--max-items` / `--page-size` / `--all` over the API's own paging. | proposed | Verified parameters: `resultPageIndex` (alias `rpi`, default 0) and `resultPageCount` (alias `rpc`, default 20). **Hard server cap `MAX_RESULTS = 1000`** — a first or last result index beyond it is rejected with HTTP 400. So `--all` must stop at 1000 and say the result set was truncated by the server rather than silently ending. |
+| Rate limiting | Respect it rather than hammering the server. | proposed | The search servlet rate-limits and returns **HTTP 429 with `Retry-After: 2`**. The CLI must honour `Retry-After`, back off, and never parallelise Directory searches beyond a polite limit. This matters most for `peppol bulk`, where a naive loop would trip the limiter immediately. |
+| Response parsing | | proposed | **Already modelled**: `phoss-directory-searchapi` ships the XSD `directory-search-result-list-v1.xsd` plus `PDResultListMarshaller` and `CPDSearchAPI.RESULT_LIST_V1_XSDS`. So the response is parsed with a schema-validated JAXB marshaller, not by hand. Requesting `xml` and using that marshaller is preferable to requesting `json` and inventing a parser. |
+| `peppol dir businesscard <participant-id>` | Fetch and display a participant's business card. | proposed | **Resolved:** the card is fetched from the **participant's own SMP**, not from the Directory, at `{smpHostURI}businesscard/{participantId}` — verified in `SMPBusinessCardProvider`, which resolves the SMP through the normal `ISMPURLProvider` discovery and handles both Peppol and BDXR flavours. Data model and parsing already exist in `peppol-directory-businesscard` (`PDBusinessCard`, `PDBusinessEntity`, `PDContact`, `PDName`, `EBusinessCardVersion`, v1/v2/v3). Note this `businesscard/` resource is **not** part of Peppol SMP 1.4.0, which defines only two resources — it is a phoss-SMP/Directory convention, so the same implementation-dependence caveat as the SMP write API applies. |
 | `peppol dir businesscard --validate <file>` | Validate a business card document locally. | proposed | Marshaller-based schema validation via `PDBusinessCardHelper`. |
+
+### Indexing (authenticated, SMP operators)
+
+A capability worth having that is easy to overlook: an SMP operator can ask the Directory to index or drop a
+participant. `com.helger:phoss-directory-client` already does this.
+
+| Command sketch | Description | Status | Notes / Libraries |
+|---|---|---|---|
+| `peppol dir indexed <participant-id>` | Is this participant currently in the Directory index? | proposed | `PDClient.isServiceGroupRegistered`. |
+| `peppol dir index <participant-id>` | Request indexing of a participant. | proposed | `PDClient.addServiceGroupToIndex`. |
+| `peppol dir unindex <participant-id>` | Request removal from the index. | proposed | `PDClient.deleteServiceGroupFromIndex`. |
+| Authentication | | proposed | `PDClient` talks to the **indexer** REST interface and needs a client certificate; `PDClientConfiguration` reads `pdclient.keystore.path` / `.type` / `.password` / `.key.alias` / `.key.password` plus its own HTTP timeout and proxy keys. This is a **third** `ph-config`-based mechanism alongside `SMPClientConfiguration` — see the collision note in [Configuration](Configuration). |
+| Onboarding integration | | proposed | Indexing is the natural third step after SMP and SML registration, so `peppol participant onboard` should offer `--index` to complete the set. |
 
 ## Certificates / PKI
 
@@ -169,7 +192,7 @@ Requires SMP credentials, and a `--dry-run` plus confirmation for everything.
 | `peppol cert info <file>` | Print subject, issuer, serial, validity window, key algorithm and size, extensions and fingerprints. | proposed | JDK plus `ph-security` helpers. No Peppol-specific logic. |
 | `peppol cert expiry <file\|url> [--warn-days N]` | Check remaining validity; exit non-zero below the threshold, so it can run as a CI/monitoring check. | proposed | This is the command most likely to be wired into monitoring — its exit code semantics must be precise. `> TODO(decide): which exit code for "expiring soon but still valid" — 0 with a warning, or 4?` |
 | `peppol cert revocation <file>` | Check revocation status via OCSP, with CRL as fallback. | proposed | `ERevocationCheckMode` and the soft-fail/caching options on `TrustStoreBasedX509KeySelector`; `PeppolTrustedCA.clearRevocationCheckCache()` exists. Soft-fail versus hard-fail must be an explicit flag, never a silent default, because a soft-fail pass looks identical to a real pass. |
-| `peppol cert seat-id <file>` | Extract the Seat ID from a service provider certificate. | proposed | Format verified: `PeppolIdentifierHelper.REGEX_SEAT_ID = "P[A-Z]{2}[0-9]{6}"`. `> TODO(verify): the exact certificate field the Seat ID is taken from (subject CN component?) — the regex is confirmed, the extraction location is not.` |
+| `peppol cert seat-id <file>` | Extract the Seat ID from a service provider certificate and decode it: country code plus the 6-digit Main ID. | proposed | Format verified as `P` + 2-letter country code + 6-digit Main ID (`PeppolIdentifierHelper.REGEX_SEAT_ID`), and **`SPIDHelper.getMainIDFromSeatID` already does the decoding**. Only reading the Seat ID out of the certificate remains. `> TODO(verify): which certificate field carries the Seat ID (subject CN component?), from the Peppol PKI documentation.` |
 | `peppol cert of-endpoint <participant-id> <doctype-id>` | Fetch the certificate the SMP publishes for an endpoint and verify it in one step. | proposed | `SMPClientReadOnly.getEndpointCertificate` + `PeppolTrustedCA`. The practical everyday check. |
 | `peppol keystore inspect <file>` | List entries, aliases, types, chains and validity in a keystore. | proposed | `ph-security`: `KeyStoreHelper`, `EKeyStoreType`, `TrustStoreDescriptor`. |
 | `peppol keystore convert <in> <out>` | Convert between keystore types (JKS ↔ PKCS12), which is directly relevant to the G2→G3 move from JKS to PKCS12. | proposed | `KeyStoreHelper`. Passwords via prompt or environment variable only. |
@@ -182,7 +205,7 @@ Transport level only. **No AS4** — see [ADR-001](Decisions#adr-001-as4-out-of-
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
-| `peppol endpoint tls <url>` | Report the negotiated TLS version and cipher suite, the offered protocol versions, the served certificate chain, SNI behaviour and hostname match. | proposed | JDK `SSLSocket`/`SSLParameters`. Flag deprecated protocol versions. `> TODO(verify): the TLS version and cipher requirements Peppol actually mandates for AP and SMP endpoints, so the command can report pass/fail rather than merely describe.` |
+| `peppol endpoint tls <url>` | Report the negotiated TLS version and cipher suite, the offered protocol versions, the served certificate chain, SNI behaviour and hostname match. | proposed | JDK `SSLSocket`/`SSLParameters`, verifying against the **SMP trust store** (`PeppolTrustStores.Config2025.TRUSTSTORE_SMP_*`) for SMP, SML and Directory endpoints alike, rather than the JDK default trust store. Flag deprecated protocol versions. `> TODO(verify): the TLS version and cipher requirements Peppol actually mandates for AP and SMP endpoints, so the command can report pass/fail rather than merely describe.` |
 | `peppol endpoint http <url>` | Check reachability: status code, redirect chain, response headers, timing. | proposed | `ph-httpclient`, consistent with the rest of the ecosystem. |
 | `peppol endpoint check <participant-id> <doctype-id>` | Resolve the endpoint from the SMP and run the TLS and HTTP checks against it. | proposed | Composition. Must state clearly that a pass does **not** prove an AS4 exchange would succeed. |
 
@@ -199,11 +222,9 @@ Transport level only. **No AS4** — see [ADR-001](Decisions#adr-001-as4-out-of-
 | Aliases accepted wherever a document type ID is | Any command taking a document type ID also accepts an alias, so `peppol smp can-receive 0088:123 "peppol-bis-invoice-3"` works. | proposed | Slugify the display name (lowercase, spaces and punctuation to hyphens) so it needs no shell quoting. **Verified constraint: of the 321 document type display names in v9.7, 16 are used twice** — for example `A-NZ PINT Invoice v1.0`, `JP PINT Invoice v1.0` and `PEPPOL Billing profile Invoice V1` each appear on two entries, typically a `busdox-docid-qns` and a `peppol-doctype-wildcard` variant. So an alias **must not** silently resolve to one of two candidates. Required behaviour: on ambiguity, exit 2 and list the candidates with a qualified form (e.g. `--scheme peppol-doctype-wildcard`) to disambiguate. |
 | Alias resolution is always echoed | When an alias resolves, the full identifier used is printed (stderr in text mode, an explicit field in JSON). | proposed | Non-negotiable for scripting: a log line saying "checked A-NZ PINT Invoice v1.0" is not auditable, whereas one naming the resolved ID is. It also teaches users the real identifier. |
 | `peppol codelist deprecated` | List every deprecated entry, optionally filtered by kind. | proposed | `isSchemeWithISO6523CodeDeprecated` and the per-entry state. |
-| `peppol codelist version` | Print the bundled code list version. | proposed | Each generated enum carries its own `CODE_LIST_VERSION` constant — currently `"9.7"` — and there is **no single repo-wide version class**. The CLI should report per-kind versions, or assert at startup that they agree. |
-| `peppol codelist diff <v1> <v2>` | Diff two code list versions: added, removed and newly deprecated entries. | proposed | **Design constraint, verified:** the code list XMLs are bundled in `peppol-id`'s JAR under `external/codelists/` but **no runtime class reads them** — the generated enums are the API. So one JAR exposes exactly one version, and a diff needs a second source: parse the bundled XMLs directly, download a published code list file, or load two library versions side by side. `> TODO(decide): which of the three? Parsing the bundled XML of the installed version and downloading the other is probably the least bad.` |
-| `peppol codelist update` | Refresh the cached code lists without upgrading the tool. | proposed | Depends on [Open Questions](Open-Questions) #5. Needs an authoritative, versioned download location and signature verification before it can be built. |
-| Offline cache | Everything above works with no network. | proposed | Free — the enums are compiled in. The cache only matters for `update` and `diff`. |
-| Transport profile source | | proposed | **Two sources exist and may diverge:** the generated `EPredefinedTransportProfileIdentifier` in `peppol-id`, and the hand-maintained `ESMPTransportProfile` in `peppol-commons` (which is what the SMP code actually uses, registered through `SMPTransportProfileRegistry`). `> TODO(decide): which one does codelist list transport-profiles show? Showing both, and flagging any disagreement, is arguably the more useful diagnostic.` |
+| `peppol codelist version` | Print the bundled code list version **per kind**. | proposed | Each code list is versioned independently and each generated enum carries its own `CODE_LIST_VERSION` constant (all `"9.7"` at the time of writing, but they need not match). This is by design, so the command reports one version per kind and must **not** treat differing versions as an error. A single aggregate "the code list version" would be a misrepresentation. |
+| Offline by construction | Every code list command works with no network at all. | proposed | Free, and unconditional: the enums are compiled in, so there is no cache to invalidate, no download to fail and nothing for `--no-cache` to affect in this area. This follows from rejecting `codelist update` and `codelist diff` — see [Rejected features](Feature-Catalogue#rejected-features). |
+| Transport profile source — **decided** | | proposed | The two enums answer different questions, so each command uses the appropriate one. `EPredefinedTransportProfileIdentifier` (generated from the Peppol code list) is **what Peppol allows**, so it backs `codelist list transport-profiles` and any "is this valid in Peppol?" check. `ESMPTransportProfile` (`peppol-commons`, via `SMPTransportProfileRegistry`) is a **multi-network collection** including other networks such as BDXR and DBNAlliance, so it backs the non-Peppol SMP flavours. They are expected to differ; the CLI must never present one as a check on the other. |
 
 ## Validation
 
@@ -243,3 +264,27 @@ All Phorm details below are verified against the `phorm` and `ddd` sources.
 | `--parallel <n>` | Run lookups concurrently. | proposed | Needs a sane default and a documented politeness limit; hammering SMPs from a CLI is antisocial. `> TODO(decide): default parallelism, and whether to rate-limit per SMP host rather than globally.` |
 | `--continue-on-error` | Keep going after a failed row and report a summary. | proposed | Should be the default for bulk; the exit code then reflects whether *any* row failed. `> TODO(decide): confirm.` |
 | Output | | proposed | CSV output for spreadsheets, JSON Lines for pipelines. `> TODO(decide): is JSON Lines acceptable given that --output json is otherwise defined as a single JSON document? A per-row stream is genuinely better for large bulk runs.` |
+
+---
+
+## Rejected features
+
+Things considered and deliberately **not** planned. Kept here rather than deleted, because "why isn't there a
+command for X?" is a question that will be asked repeatedly, and because a rejection is a decision worth being able
+to revisit on purpose.
+
+| Command sketch | Why rejected |
+|---|---|
+| `peppol codelist diff <v1> <v2>` | The generated enums are the only runtime API for code list data, so a single JAR exposes exactly one version, and no shared library for runtime code list access is expected. Diffing would mean the CLI carrying its own code list parser plus a download mechanism — disproportionate for the benefit. Anyone needing a diff can compare two releases of `peppol-id` directly. |
+| `peppol codelist update` | Same root cause: code list data lives in compiled enums and cannot be refreshed at runtime. **Code lists are updated by upgrading the tool**, which is predictable and means an unattended run never depends on a background download. `peppol codelist version` still reports what is bundled, per kind. See [Open Questions](Open-Questions) #5. |
+| `peppol sml query <a third party's participant ID>` | Not implementable. SML 1.3.0 has no anonymous read interface — both management interfaces require mTLS with a certificate under the Peppol root CA, and the authenticated identity scopes what may be read. The only public discovery path is DNS, which `peppol dns resolve` already provides. Own-SMP reads (`sml smp read`, `sml participant list`) are available and are listed under [SML](Feature-Catalogue#sml). |
+| `peppol sml smp-cert-update` (certificate rollover) | SML 1.3.0 defines no certificate-change operation. An earlier draft of this page speculated one existed; it does not. If BDMSL offers one as an implementation extension, it is out of spec, and the CLI should not present an extension as though it were standard. `> TODO(verify): does BDMSL expose non-spec operations (certificate change, SMP listing) worth supporting explicitly as extensions?` |
+| AS4 send / receive, AS4 message inspection, mock AP | Out of scope for the project, not just unimplemented. See [ADR-001](Decisions#adr-001-as4-out-of-scope) and [Vision and Scope](Vision-and-Scope). |
+| TSR / EUSR report submission | Out of scope — needs the AP's own message history and identity. See [ADR-002](Decisions#adr-002-tsreusr-submission-out-of-scope). |
+
+Two entries elsewhere are **not** rejected but are worth knowing about, since they are commonly assumed to exist:
+
+- **`peppol mls generate`** is `proposed — discuss`, not rejected. The builders exist; whether a CLI *should* emit
+  an MLS response is the question. See [Open Questions](Open-Questions) #4.
+- **SMP write commands** are proposed but **not standardised** — Peppol SMP 1.4.0 defines no create/update/delete
+  interface, so they target a de-facto convention. See [Open Questions](Open-Questions) #10.

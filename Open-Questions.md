@@ -51,20 +51,22 @@ generation. Current inclination is (a), with (b) as a compromise if there is rea
 testing their own MLS handling.
 `> TODO(verify): the exact MLS specification name and version, and whether generation has a legitimate stand-alone use case in practice`
 
-## 5. Code list cache update strategy
+## 5. Code list cache update strategy — **resolved: bundled only**
 
-The code lists are bundled in the distribution, so the tool works offline. The question is what happens when they
-go stale.
+Code lists ship with the distribution and are updated by **upgrading the tool**. No download, no cache refresh, no
+TTL.
 
-Options: (a) bundled only, updated by upgrading the tool — simple, predictable, but ties code list currency to
-the release cadence; (b) bundled plus `peppol codelist update` fetching a published artefact into the user cache
-— needs a stable, authoritative download location and signature verification; (c) automatic background refresh
-with a TTL — convenient, but makes an unattended run's behaviour depend on the network and on timing, which is
-the wrong trade for CI.
+This follows from the data's shape rather than from preference: the code lists are exposed at runtime only as
+generated enums, and there will be no shared library for reading code list data at runtime. `peppol codelist diff`
+and `peppol codelist update` are therefore `rejected` in the [Feature Catalogue](Feature-Catalogue).
 
-Current inclination: (a) for M1, (b) later, never (c) without an explicit opt-in. Related: should the tool *warn*
-when its bundled code lists are older than some threshold?
-`> TODO(verify): whether the Peppol code lists are published as a versioned, downloadable artefact suitable for automated retrieval, and how that source is authenticated`
+The upside is real: every code list command works offline, unconditionally, with nothing to invalidate and no
+unattended run whose behaviour depends on a background download. `peppol codelist version` reports the bundled
+version per kind, so a user can always see what they have — and each code list is versioned **independently**, so
+the versions are allowed to differ and the tool must not treat that as an error.
+
+Remaining minor question: should the tool warn when its bundled code lists are older than some threshold? That
+needs no new mechanism, only a build-time timestamp. `> TODO(decide): warn on stale bundled code lists, or leave it to the user to notice?`
 
 ## 6. Minimum Java version — **resolved: Java 25**
 

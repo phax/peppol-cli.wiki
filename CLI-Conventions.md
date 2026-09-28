@@ -124,9 +124,9 @@ characters. Wherever a command takes a document type identifier, it also accepts
 name** as an alias:
 
 ```
-peppol smp can-receive 0088:7315458756324 peppol-bis-invoice-3
+peppol smp can-receive 0088:4035600210708 peppol-bis-invoice-3
 # instead of
-peppol smp can-receive 0088:7315458756324 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:...'
+peppol smp can-receive 0088:4035600210708 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:...'
 ```
 
 Rules, which exist because the underlying data is messier than it first appears:

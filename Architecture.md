@@ -24,12 +24,14 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 | Need | Library / module |
 |------|------------------|
 | Identifiers, code list enums | `peppol-commons` → `peppol-id` (with `edelivery-id`, `peppol-id-datatypes`) |
-| Identifier value checks, country derivation | `peppol-id-checks` (pulls in `ph-masterdata`) |
+| Identifier value checks, country derivation, GLN/GTIN check digits | `peppol-id-checks`, which already depends on `com.helger.masterdata:ph-masterdata` — the latter provides `GTINValidator` (GLN, GTIN-8/12/13/14, SSCC) and IBAN handling |
 | SML descriptors, networks, trust stores, CA checkers | `peppol-commons` → `peppol-commons` (`ESML`, `EPeppolNetwork`, `PeppolTrustStores`, `PeppolTrustedCA`, `EPeppolServiceDomain`) |
 | SMP read/write, DNS discovery, SMP JSON | `peppol-commons` → `peppol-smp-client` (brings `ph-dns` + `dnsjava`) |
 | SMP core, signature verification, BDXR 1.0/2.0 | `peppol-commons` → `smp-client-base` |
 | SML management (SOAP 1.1, mTLS) | `peppol-commons` → `peppol-sml-client`. Note SML 1.3.0 §4.2.2/§4.3.2: every SML call needs a client certificate issued under the Peppol root CA, so this whole area is unusable without configured key material — which is why it sits in M3 and why `peppol config validate` should check the keystore loads before a write is attempted. |
-| Business cards | `peppol-commons` → `peppol-directory-businesscard` |
+| Business cards | `peppol-commons` → `peppol-directory-businesscard` (data model v1/v2/v3) |
+| Directory indexing | `com.helger:phoss-directory-client` (`PDClient`) — mTLS, indexer interface |
+| Directory search responses | `phoss-directory-searchapi` (`PDResultListMarshaller`, result-list v1 XSD) |
 | MLS / MLR / SBDH | `peppol-commons` → `peppol-mls`, `peppol-mlr`, `peppol-sbdh` |
 | Local document type detection | `ddd` (`DocumentDetailsDeterminator`) |
 | VESID parsing | `ph-diver` (`DVRCoordinate`) |

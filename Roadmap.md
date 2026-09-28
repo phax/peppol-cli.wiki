@@ -38,11 +38,11 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 |------|-------|
 | Certificates / PKI | `peppol cert verify`, `peppol cert info`, expiry and revocation checking, Seat ID extraction. |
 | Keystore helpers | Inspection, P12 conversion, CSR generation. |
-| Directory | `peppol dir search`, `peppol dir businesscard`. |
+| Directory | `peppol dir search` (thin client over a now fully-known API), `peppol dir businesscard` (fetched from the participant's SMP), and `dir index` / `unindex` / `indexed` via the existing `phoss-directory-client`. |
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
 | Registration conformance checks | Now concretely specifiable from the specs: U-NAPTR URI rules (https only, no userinfo, no query/fragment), the SMP port-443 and TLS requirement, the signature algorithm profile, and the redirect certificate cross-check. These turn "it seems to work" into a pass/fail verdict and are cheap once the read path exists. |
 | Phorm validation | `peppol validate file` against a configured instance, with local document type auto-detection. |
-| Code list diff | Deprecation flagging is straightforward. **`peppol codelist diff` is blocked** on [Library Gaps](Library-Gaps) #4 — one JAR exposes one code list version — so it may slip to "Later". |
+| Deprecation flagging | Straightforward — the three-valued state comes from the enums. Note `codelist diff` and `codelist update` are **rejected**, so code lists are refreshed by upgrading the tool. |
 | Test tier T4 | Live read-only tests against the test network, nightly. |
 
 **M2 is done when** a failing exchange can be diagnosed end to end — registration, metadata, certificate
@@ -71,12 +71,11 @@ scheduled upstream first, or the features move milestone. Full detail in [Librar
 
 | Needed for | Gap | Milestone at risk |
 |-----------|-----|-------------------|
-| `peppol id check-value` (GLN) | No GLN check-digit validator | M1 — ships syntax-only validation otherwise |
-| `peppol dir search` | No Directory search client | M2 |
+| `peppol id check-value` (GLN) | GLN algorithm exists in `ph-masterdata` (`GTINValidator.isValidGLN`) but is not wired into the `peppol-id-checks` SPI | M1 — small upstream fix, no new dependency |
+| `peppol dir search` | Only a search HTTP caller missing; indexer client and response model already exist | M2 — no longer a risk |
 | `peppol validate *` | No reusable Phorm client | M2 — a private client works, but duplicates `phoss-ap` |
-| `peppol codelist diff` | No runtime code list version access | M2 → probably "Later" |
 | SMP write commands | No standardised SMP management API (SMP 1.4.0 §3) | M3 — scope must be decided, not discovered |
-| `peppol cert seat-id` | No Seat ID extraction helper | M2 |
+| `peppol cert seat-id` | Only the certificate-field read is missing; `SPIDHelper` decodes the rest | M2 — low risk |
 | Config discovery | `ph-config` has no XDG/`%APPDATA%` discovery | M1 — needed either way, better solved upstream |
 
 ## Later
