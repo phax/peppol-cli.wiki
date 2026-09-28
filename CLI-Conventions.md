@@ -104,6 +104,36 @@ Rules:
   parse a stack trace.
 - `> TODO(decide): publish a JSON Schema per command, or document the shapes in the wiki only?`
 
+## Identifier aliases
+
+Peppol document type identifiers are long enough to be unusable on a command line — routinely over 200
+characters. Wherever a command takes a document type identifier, it also accepts a **slugified code list display
+name** as an alias:
+
+```
+peppol smp can-receive 0088:7315458756324 peppol-bis-invoice-3
+# instead of
+peppol smp can-receive 0088:7315458756324 'urn:oasis:names:specification:ubl:schema:xsd:Invoice-2::Invoice##urn:cen.eu:...'
+```
+
+Rules, which exist because the underlying data is messier than it first appears:
+
+1. **Aliases derive from the code list display names** (`getCommonName()` / the `name` attribute), slugified:
+   lowercased, with spaces and punctuation collapsed to hyphens, so no shell quoting is needed.
+2. **Ambiguity is an error, never a guess.** Verified: 16 of the 321 document type display names in code list v9.7
+   are used by two entries each — typically a `busdox-docid-qns` and a `peppol-doctype-wildcard` variant of the
+   same profile. An ambiguous alias exits 2 and lists the candidates with the flag needed to disambiguate.
+3. **The resolved identifier is always echoed** — on stderr in text mode, as an explicit field in JSON. An audit
+   trail must record what was actually queried.
+4. **Aliases are a convenience, not a contract.** Display names can change between code list versions, so a
+   script pinned to an alias can change meaning after an upgrade. The documentation should recommend full
+   identifiers in unattended use, and `--output json` always reports the full ID regardless.
+5. `peppol codelist alias <name>` resolves an alias without doing anything else, so it can be used to expand
+   aliases in scripts once and then use the result.
+
+`> TODO(decide): should aliases also cover process identifiers and participant schemes? Process IDs are similarly long, and the same uniqueness question applies.`
+`> TODO(decide): is a curated, CLI-maintained alias table (stable by construction, e.g. "bis3-invoice") preferable to deriving aliases from display names (free, but unstable and ambiguous)? A small curated set for the handful of document types people actually type, falling back to derived names, may be the best of both.`
+
 ## Option precedence
 
 One documented chain, the same for every setting, highest priority first:

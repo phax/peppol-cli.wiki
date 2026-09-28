@@ -23,6 +23,8 @@ the same code hidden inside `peppol-cli` helps nobody else.
 | 12 | **Config value provenance** | `peppol config show` should print where each value came from. Sources carry a priority, but it is unclear how much origin information `ConfiguredValue` / `IConfigurationSource` expose. | `ph-config`, if the information is not already reachable. `> TODO(verify): read ConfiguredValue and IConfigurationSource to establish what is available before assuming this is a gap.` |
 | 13 | **Config secret handling** | `ph-config` has no notion of a secret value, no redaction and no file-permission checking. | Arguably the CLI's own concern, but a "this key is secret" marker in `ph-config` would let every consumer redact consistently instead of each maintaining its own key-name pattern. `> TODO(decide): upstream or local?` |
 
+| 14 | **No short, stable aliases for document type identifiers** | The code list provides display names (`getCommonName()`, the XML `name` attribute), but **16 of the 321 document type display names in v9.7 are duplicated**, and display names are not guaranteed stable across code list versions. There is no curated short-name table anywhere in `peppol-commons`. | Arguably `peppol-commons`, since the problem is not CLI-specific — `phoss-smp`'s UI and any other tool faces the same unusable 200-character identifiers. A curated alias table there would benefit everything. See [Open Questions](Open-Questions) #9. |
+
 ## Non-blocking findings worth fixing anyway
 
 These came out of the research and are not `peppol-cli` requirements, but they will mislead whoever implements it.

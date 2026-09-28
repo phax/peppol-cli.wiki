@@ -21,7 +21,8 @@ the network.
 | Identifiers | `peppol id validate`, `peppol id inspect`. |
 | DNS / Discovery | `peppol dns hash`, `peppol dns resolve` with the step-by-step chain. |
 | SMP read | `peppol smp service-group`, `peppol smp metadata`, `peppol smp verify-signature`, `peppol smp can-receive`. |
-| Code lists | `peppol codelist list`, `peppol codelist search`, offline bundled data. |
+| Code lists | `peppol codelist list`, `peppol codelist search`, offline bundled data, and `active`/`deprecated`/`removed` state filtering. |
+| Document type aliases | Resolving short names to full document type IDs, with ambiguity as an error. Needed early, because every other command's usability depends on it. Depends on [Open Questions](Open-Questions) #9. |
 | Shell completion | Generated scripts shipped in the archive. |
 | Test tiers T1–T3 | Unit, component and CLI integration tests, plus the golden-file JSON contract tests. Set up **with** the code, not after — see [Testing Strategy](Testing-Strategy). |
 | Test tier T6 | Packaging tests, which is also what catches the shaded-JAR SPI problem. |

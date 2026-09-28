@@ -93,7 +93,28 @@ a truststore source.
 Current inclination: (a), because support engineers are a target audience and frequently work on Windows.
 `> TODO(decide): confirm the intended support level, since it determines CI cost from the start`
 
-## 9. Additional questions raised while writing this wiki
+## 9. Document type aliases: derived or curated?
+
+Typing a 200-character document type identifier is the single worst part of the current tooling experience, so
+aliases are clearly worth having. The question is where they come from.
+
+**Derived from code list display names** — free, always complete, and automatically covers new document types.
+But verified problems: 16 of the 321 display names in v9.7 are duplicated (mostly `busdox-docid-qns` versus
+`peppol-doctype-wildcard` variants), and display names are not guaranteed stable across code list versions. An
+alias that silently changes meaning after an upgrade is worse than no alias.
+
+**Curated in the CLI** — a hand-maintained table of short, stable names (`bis3-invoice`, `bis3-creditnote`) for
+the dozen or so document types people actually type. Stable by construction and unambiguous, but needs
+maintenance and will not cover everything.
+
+**Both** — a curated table taking precedence, falling back to derived display names, with ambiguity always an
+error rather than a guess. Probably the right answer; it needs a decision on who maintains the curated table and
+whether it belongs in `peppol-commons` rather than in the CLI, since the problem is not CLI-specific.
+
+See the alias rules in [CLI Conventions](CLI-Conventions) and the feature entries in
+[Feature Catalogue](Feature-Catalogue).
+
+## 10. Additional questions raised while writing this wiki
 
 These came out of drafting and need an owner:
 

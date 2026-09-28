@@ -42,6 +42,10 @@ Straightforward, and most of the correctness lives here because most of the logi
   `> TODO(verify): obtain authoritative hash test vectors — from the Peppol Policy for use of Identifiers or from peppol-commons' own tests — rather than generating expected values with the same code under test, which would prove nothing.`
 - **Code lists.** Counts and spot checks per kind, deprecation flags, and an assertion that every generated enum
   reports the same `CODE_LIST_VERSION` (currently `"9.7"`) — that catches a partial regeneration.
+- **Alias resolution.** A slugified display name resolves to the expected full identifier; an **ambiguous** alias
+  (one of the 16 duplicated display names in v9.7) exits 2 and lists both candidates rather than picking one; and
+  the resolved full identifier appears in the output. The ambiguity test is the important one — it is the case
+  that would otherwise silently return the wrong document type.
 - **A consistency test between the two transport profile enums**, `EPredefinedTransportProfileIdentifier` and
   `ESMPTransportProfile`, since nothing else keeps them in agreement (see [Library Gaps](Library-Gaps) #10).
 - **Document detection.** Sample documents → expected syntax, Customization ID and derived VESID, including
