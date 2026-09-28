@@ -34,9 +34,10 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 | Directory search | `com.helger:phoss-directory-searchclient` — `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException`. No `ph-config` or key store dependency, since the search API is public |
 | Directory search model | `com.helger:phoss-directory-searchapi` — `PDResultListMarshaller`, `EPDSearchAPIField`, `CPDSearchAPI`, and the JAXB types `ResultListType` / `MatchType` / `EntityType` in `com.helger.pd.searchapi.v1`; depends only on `ph-xml`/`ph-jaxb` |
 | MLS / MLR / SBDH | `peppol-commons` → `peppol-mls`, `peppol-mlr`, `peppol-sbdh` |
-| Local document type detection | `ddd` (`DocumentDetailsDeterminator`) |
+| Phorm validation | `com.helger:phorm-client` (`PhormClient`, `PhormValidationResult`) — currently 1.0.0-SNAPSHOT |
 | VESID parsing | `ph-diver` (`DVRCoordinate`) |
-| Validation report parsing | `phive` (`PhiveJsonHelper`) — `> TODO(verify): the exact groupId:artifactId of the phive-result module` |
+| Local document type detection | `ddd-model` (`DocumentDetailsDeterminator`, `DocumentDetails`) — a compile dependency of `phorm-client`, so available either way |
+| Validation report model | `phive-result` — resolved: this is the artifactId, confirmed as a compile dependency of `phorm-client` |
 | Configuration | `ph-commons` → `ph-config` (see [Configuration](Configuration)) |
 | HTTP | `ph-httpclient` |
 | CSV for bulk | `ph-commons` → `ph-csv` |

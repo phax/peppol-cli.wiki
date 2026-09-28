@@ -84,12 +84,15 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
 - **Signature verification** needs both a positive and, importantly, negative fixtures: a tampered body, a
   signature from an untrusted CA, an expired signing certificate. A signature check that never fails in tests is
   not a tested signature check.
-- **Phorm.** A stub HTTP server asserting the request the CLI *sends* — `X-Token` header present,
-  `Content-Type: application/xml`, `Accept: application/json`, correct path and VESID — and returning recorded
-  responses. Response fixtures must include the awkward cases: HTTP 400 carrying a valid report (an invalid
-  document), HTTP 400 carrying a `text/plain` error (an unparseable body), HTTP 200 carrying a failed report (the
-  server configured with `phorm.api.response.onfailure.http400 = false`), HTTP 403, and HTTP 500. Those map to
-  four different exit codes and are the single most likely place to get the mapping wrong.
+- **Phorm.** The protocol belongs to `phorm-client`, so these tests cover the CLI's use of it and its mapping of
+  `PhormValidationResult` and `PhormClientException` onto output and exit codes. Fixture-driven `PhormValidationResult`
+  values must include: a clean pass, a document with findings (→ exit 4), an interrupted validation
+  (`isInterrupted ()`), and a server-side error (`getServerException ()` populated). Assert that a report with
+  findings yields exit 4 while a transport or configuration failure yields 5, 6 or 7 — the client library removes
+  the need to reason about status codes, but the exit code mapping is still ours to get right and is still the
+  easiest thing to get wrong. Also assert the JSON envelope embeds `getAsJson ()` unchanged, so the contract test
+  fails if someone starts reshaping Phorm's report by hand.
+  `> TODO(decide): is a live smoke test against a real Phorm instance wanted in T4, since phorm-client's own tests cover the protocol?`
 - **DNS.** A stub resolver returning prepared NAPTR results, plus the failure shapes: NXDOMAIN, a NAPTR record
   with no usable service, a timeout, and a malformed record.
 - **Directory.** The protocol layer belongs to `phoss-directory-searchclient`, so these tests cover the CLI's use of

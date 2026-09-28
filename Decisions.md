@@ -87,10 +87,11 @@ type / customization ID **auto-detection** is done locally, so the user does not
   [Feature Catalogue](Feature-Catalogue): `POST /api/dd_and_validate` and `POST /api/validate/{vesid}`, the raw
   document as the request body, a shared secret in the `X-Token` header, and JSON/XML/HTML reports selected by
   the `Accept` header.
-- **No reusable Phorm client library exists** — verified. `com.helger:phorm` is the server WAR; the only existing
-  caller is `phoss-ap`'s `PhormDocumentVerifier`, which is coupled to `phoss-ap` and not reusable as-is. So this
-  decision carries a cost: either a private client in `peppol-cli`, or extracting a shared `phorm-client`. See
-  [Library Gaps](Library-Gaps) #2.
+- **A reusable client library exists**: `com.helger:phorm-client` ("Java client library for the phorm REST API"),
+  so this decision costs the CLI no protocol code at all. `PhormClient` covers explicit-VESID validation,
+  detect-and-validate, detection alone, VESID listing and the hybrid PDF path, and returns a typed
+  `PhormValidationResult`. Caveat: it is at 1.0.0-SNAPSHOT, so a release is needed before `peppol-cli` can ship
+  against it.
 - Local document type detection is available through the `ddd` library
   (`DocumentDetailsDeterminator.findDocumentDetails`), so auto-detection does not require a server round trip.
 

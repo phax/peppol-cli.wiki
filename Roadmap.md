@@ -41,7 +41,7 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 | Directory | `peppol dir search` via the published `phoss-directory-searchclient`, `peppol dir businesscard` (fetched from the participant's SMP), and `dir index` / `unindex` / `indexed` via `phoss-directory-client`. No Directory protocol code in this project. |
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
 | Registration conformance checks | Now concretely specifiable from the specs: U-NAPTR URI rules (https only, no userinfo, no query/fragment), the SMP port-443 and TLS requirement, the signature algorithm profile, and the redirect certificate cross-check. These turn "it seems to work" into a pass/fail verdict and are cheap once the read path exists. |
-| Phorm validation | `peppol validate file` against a configured instance, with local document type auto-detection. |
+| Phorm validation | `peppol validate file` / `detect` / `vesids` via the published `phorm-client`. Blocked only on a released (non-SNAPSHOT) `phorm-client`. |
 | Deprecation flagging | Straightforward — the three-valued state comes from the enums. Note `codelist diff` and `codelist update` are **rejected**, so code lists are refreshed by upgrading the tool. |
 | Test tier T4 | Live read-only tests against the test network, nightly. |
 
@@ -72,7 +72,6 @@ scheduled upstream first, or the features move milestone. Full detail in [Librar
 | Needed for | Gap | Milestone at risk |
 |-----------|-----|-------------------|
 | `peppol id check-value` (GLN) | GLN algorithm exists in `ph-masterdata` (`GTINValidator.isValidGLN`) but is not wired into the `peppol-id-checks` SPI | M1 — small upstream fix, no new dependency |
-| `peppol validate *` | No reusable Phorm client | M2 — a private client works, but duplicates `phoss-ap` |
 | SMP write commands | No standardised SMP management API (SMP 1.4.0 §3) | M3 — scope must be decided, not discovered |
 | Config discovery | `ph-config` has no XDG/`%APPDATA%` discovery | M1 — needed either way, better solved upstream |
 
