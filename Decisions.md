@@ -14,6 +14,7 @@ Status values: `proposed` · `accepted` · `deferred` · `rejected` · `supersed
 | [ADR-004](Decisions#adr-004-project-name-peppol-cli-executable-peppol) | Project name `peppol-cli`, executable `peppol` | accepted |
 | [ADR-005](Decisions#adr-005-java-25-baseline) | Java 25 baseline | accepted |
 | [ADR-006](Decisions#adr-006-picocli-as-the-cli-framework) | picocli as the CLI framework | accepted |
+| [ADR-007](Decisions#adr-007-peppol-only-no-other-networks) | Peppol only, no other networks | accepted |
 
 ---
 
@@ -161,5 +162,34 @@ CLI tools in this ecosystem — verified in `norma-cli`, `kaltblut-cli`, `ph-red
   configured. picocli supports this; it is one more reason to keep the native image question separate rather
   than open-ended. See [Open Questions](Open-Questions) #1.
 - `> TODO(decide): pin the picocli version in this project or inherit it from a shared parent POM property`
+
+**Status.** accepted
+
+---
+
+## ADR-007: Peppol only, no other networks
+
+**Context.** The underlying libraries are deliberately broader than Peppol. `smp-client-base` carries OASIS BDXR
+SMP 1.0 and 2.0 clients (`BDXRClientReadOnly`, `BDXR2ClientReadOnly`, `BDXRClient`, `BDXR2Client`),
+`peppol-smp-client` ships a `DBNAURLProviderSMP` for DBNAlliance discovery, `ESMPTransportProfile` collects
+transport profiles across networks, and `peppol-commons` contains `dbnalliance-commons`, `dbnalliance-xhe` and
+`hredelivery-commons` modules. Exposing all of that through the CLI would be nearly free in implementation terms,
+which is exactly why it is tempting.
+
+**Decision.** `peppol-cli` targets the **Peppol** network only. No `--flavour` for BDXR SMP, no `--provider` for
+DBNAlliance discovery, no DBNAlliance or HR eDelivery commands, and no multi-network transport profile handling.
+
+**Consequences.**
+- Every command means one thing. `peppol smp can-receive` answers a Peppol question against Peppol rules, and its
+  output needs no qualification about which network it refers to. That precision is the tool's main value.
+- The surface stays small: a `--flavour` on the SMP commands alone would multiply the option matrix and the test
+  matrix, and every fixture would need a per-flavour variant.
+- Validity checks stay unambiguous. `EPredefinedTransportProfileIdentifier` (the Peppol code list) is the single
+  source for "is this allowed?", with no need to explain why a profile valid on another network is invalid here.
+- The name reinforces it: the executable is `peppol`, so a user reasonably assumes Peppol semantics throughout.
+- Cost accepted: someone running a BDXR-based or DBNAlliance deployment gets no help from this tool, even though
+  the libraries beneath it could serve them. They keep using the libraries directly.
+- This is a scope decision, not a technical limit. If a genuine demand appears it can be revisited — but it would
+  need a new ADR and, realistically, a rethink of the command naming rather than a flag bolted on.
 
 **Status.** accepted

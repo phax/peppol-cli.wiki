@@ -37,7 +37,6 @@ Taken from the specs' own normative reference sections, so these names and versi
 | **Peppol Directory specification** (if one exists) | The search API surface and the business card retrieval URL are now known from the `phoss-directory` implementation, so nothing is blocked. Still worth confirming whether an OpenPeppol specification defines the business card format and the `businesscard/` SMP resource, since neither appears in Peppol SMP 1.4.0. `> TODO(verify): does a published Peppol Directory / business card specification exist?` |
 | **Peppol Transport / AS4 profile** | Only for the transport profile identifier values and the TLS requirements on AP endpoints. Not needed for any planned feature beyond reporting. |
 | **Peppol MLS specification** | See [Open Questions](Open-Questions) #4. |
-| **OASIS BDXR SMP 1.0 / 2.0** | The non-Peppol SMP flavours the client libraries already support. |
 
 ## XML namespaces
 

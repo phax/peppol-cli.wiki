@@ -63,11 +63,11 @@ Straightforward, and most of the correctness lives here because most of the logi
   (one of the 16 duplicated display names in v9.7) exits 2 and lists both candidates rather than picking one; and
   the resolved full identifier appears in the output. The ambiguity test is the important one — it is the case
   that would otherwise silently return the wrong document type.
-- **Transport profiles: assert the right enum is used for the right question**, and explicitly **do not** assert
-  that the two enums agree. `EPredefinedTransportProfileIdentifier` is the Peppol code list (what Peppol allows);
-  `ESMPTransportProfile` is a multi-network collection covering other networks too. They legitimately differ, so an
-  equality test would fail against a correct library. Test instead that Peppol validation rejects a profile that
-  exists only in the multi-network enum.
+- **Transport profiles: assert Peppol validity is judged against the Peppol code list**, and explicitly **do not**
+  assert that `EPredefinedTransportProfileIdentifier` and `ESMPTransportProfile` agree — the latter is a wider
+  collection, so they legitimately differ and an equality test would fail against a correct library. The valuable
+  test is the opposite one: a transport profile that exists only in the wider enum must be **rejected** as invalid
+  for Peppol.
 - **Document detection.** Sample documents → expected syntax, Customization ID and derived VESID, including
   SBDH- and XHE-wrapped inputs. `peppol-testfiles` is the obvious source of sample documents.
 - **Config resolution.** The full precedence chain asserted layer by layer: command line over system property
@@ -79,7 +79,7 @@ Straightforward, and most of the correctness lives here because most of the logi
 The rule: **no test above T3 may touch the network**, so recorded fixtures carry the weight.
 
 - **SMP.** A fixture corpus of real SMP responses, captured once from the test network and committed: signed and
-  unsigned, Peppol flavour and BDXR 1.0/2.0, with redirects, with wildcard document types, with expired
+  unsigned, with redirects, with wildcard document types, with expired
   endpoints, and deliberately malformed. Each fixture is a file plus an expected-result file.
 - **Signature verification** needs both a positive and, importantly, negative fixtures: a tampered body, a
   signature from an untrusted CA, an expired signing certificate. A signature check that never fails in tests is
