@@ -23,7 +23,7 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 
 | Need | Library / module |
 |------|------------------|
-| Identifiers, code list enums | `peppol-commons` → `peppol-id` (with `edelivery-id`, `peppol-id-datatypes`) |
+| Identifiers, code list enums, Seat ID / SPID handling | `peppol-commons` → `peppol-id` (with `edelivery-id`, `peppol-id-datatypes`; also brings `ph-security` from 13.1.0 for the certificate-based Seat ID extraction in `SPIDHelper`) |
 | Identifier value checks, country derivation, GLN/GTIN check digits | `peppol-id-checks`, which already depends on `com.helger.masterdata:ph-masterdata` — the latter provides `GTINValidator` (GLN, GTIN-8/12/13/14, SSCC) and IBAN handling |
 | SML descriptors, networks, trust stores, CA checkers | `peppol-commons` → `peppol-commons` (`ESML`, `EPeppolNetwork`, `PeppolTrustStores`, `PeppolTrustedCA`, `EPeppolServiceDomain`) |
 | SMP read/write, DNS discovery, SMP JSON | `peppol-commons` → `peppol-smp-client` (brings `ph-dns` + `dnsjava`) |

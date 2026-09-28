@@ -34,6 +34,10 @@ project's control.
 
 Straightforward, and most of the correctness lives here because most of the logic is local.
 
+- **Seat ID extraction.** `SPIDHelper.getSeatIDFromCertificate` is covered upstream, so the CLI only needs a test
+  that a certificate from the local test PKI with `CN=POP000001` yields that Seat ID and Main ID `000001`, and that
+  a certificate whose CN is not a Seat ID yields a clear "not a Peppol service provider certificate" message rather
+  than an empty field.
 - **Check digits.** Verified vectors to use directly: `4035600210708` and `5790000435975` are checksum-valid GLNs;
   `7315458756324` is not (GS1 yields 8, the value carries 4) despite being a commonly-circulated Peppol test
   identifier. That last case is the important test — it must produce a *warning at exit 0* by default, and exit 4

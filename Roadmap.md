@@ -36,7 +36,7 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 
 | Item | Notes |
 |------|-------|
-| Certificates / PKI | `peppol cert verify`, `peppol cert info`, expiry and revocation checking, Seat ID extraction. |
+| Certificates / PKI | `peppol cert verify`, `peppol cert info`, expiry and revocation checking, and Seat ID extraction via `SPIDHelper.getSeatIDFromCertificate`. |
 | Keystore helpers | Inspection, P12 conversion, CSR generation. |
 | Directory | `peppol dir search` via the published `phoss-directory-searchclient`, `peppol dir businesscard` (fetched from the participant's SMP), and `dir index` / `unindex` / `indexed` via `phoss-directory-client`. No Directory protocol code in this project. |
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
@@ -74,7 +74,6 @@ scheduled upstream first, or the features move milestone. Full detail in [Librar
 | `peppol id check-value` (GLN) | GLN algorithm exists in `ph-masterdata` (`GTINValidator.isValidGLN`) but is not wired into the `peppol-id-checks` SPI | M1 — small upstream fix, no new dependency |
 | `peppol validate *` | No reusable Phorm client | M2 — a private client works, but duplicates `phoss-ap` |
 | SMP write commands | No standardised SMP management API (SMP 1.4.0 §3) | M3 — scope must be decided, not discovered |
-| `peppol cert seat-id` | Only the certificate-field read is missing; `SPIDHelper` decodes the rest | M2 — low risk |
 | Config discovery | `ph-config` has no XDG/`%APPDATA%` discovery | M1 — needed either way, better solved upstream |
 
 ## Later
