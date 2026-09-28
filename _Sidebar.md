@@ -20,5 +20,6 @@
 - [Open Questions](Open-Questions)
 
 **Reference**
+- [Specifications](Specifications)
 - [Library Gaps](Library-Gaps)
 - [Glossary](Glossary)

@@ -40,6 +40,7 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 | Keystore helpers | Inspection, P12 conversion, CSR generation. |
 | Directory | `peppol dir search`, `peppol dir businesscard`. |
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
+| Registration conformance checks | Now concretely specifiable from the specs: U-NAPTR URI rules (https only, no userinfo, no query/fragment), the SMP port-443 and TLS requirement, the signature algorithm profile, and the redirect certificate cross-check. These turn "it seems to work" into a pass/fail verdict and are cheap once the read path exists. |
 | Phorm validation | `peppol validate file` against a configured instance, with local document type auto-detection. |
 | Code list diff | Deprecation flagging is straightforward. **`peppol codelist diff` is blocked** on [Library Gaps](Library-Gaps) #4 — one JAR exposes one code list version — so it may slip to "Later". |
 | Test tier T4 | Live read-only tests against the test network, nightly. |
@@ -54,8 +55,9 @@ confirmation and dry-run conventions settled before it starts.
 
 | Item | Notes |
 |------|-------|
-| SMP write | Create, update and delete participants and endpoints via the SMP REST API. |
-| SML write | Register and delete SMPs and participants. |
+| SMP write | Create, update and delete participants and endpoints via the SMP management API. Scope depends on [Open Questions](Open-Questions) #10 — the API is not standardised, so "which SMPs are supported" must be answered first. |
+| SML | SMP record read/create/update/delete, participant add/remove (single and `CreateList`/`DeleteList` batch), `List()` paging, and the two-step migration with key generation. All authenticated via mTLS. |
+| Combined onboarding | `peppol participant onboard` / `offboard`, doing the SMP and SML halves in the right order with clear half-state reporting. Arguably the single most useful M3 command. |
 | Bulk | `peppol bulk lookup` over a CSV, plus SMP bulk import and export. |
 | Safety rails | `--dry-run`, and an explicit confirmation or `--yes` for every destructive action. `> TODO(decide): make --dry-run the default for write commands?` |
 | Test tier T5 | Live write tests against project-owned test-network resources, manually approved. **Blocked** unless such resources exist — see [Testing Strategy](Testing-Strategy). |
@@ -73,7 +75,7 @@ scheduled upstream first, or the features move milestone. Full detail in [Librar
 | `peppol dir search` | No Directory search client | M2 |
 | `peppol validate *` | No reusable Phorm client | M2 — a private client works, but duplicates `phoss-ap` |
 | `peppol codelist diff` | No runtime code list version access | M2 → probably "Later" |
-| `peppol sml query` | Unclear whether an SML read path exists | M3 — may become an alias for `dns resolve` |
+| SMP write commands | No standardised SMP management API (SMP 1.4.0 §3) | M3 — scope must be decided, not discovered |
 | `peppol cert seat-id` | No Seat ID extraction helper | M2 |
 | Config discovery | `ph-config` has no XDG/`%APPDATA%` discovery | M1 — needed either way, better solved upstream |
 

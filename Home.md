@@ -33,6 +33,7 @@ are core features, so the same commands work equally well in a terminal and in a
 | [Architecture](Architecture) | Language, build, module split, dependencies and packaging. |
 | [Testing Strategy](Testing-Strategy) | The six test tiers, fixture discipline and how correctness is actually verified. |
 | [Library Gaps](Library-Gaps) | What the existing libraries do not provide yet, and where each gap belongs. |
+| [Specifications](Specifications) | The normative specs consulted, with versions, and what is still to be read. |
 | [Naming](Naming) | Why `peppol-cli` and `peppol`, and which alternatives were rejected. |
 | [Decisions](Decisions) | The ADR log — the decisions taken so far, with consequences. |
 | [Open Questions](Open-Questions) | What is still undecided, and what each answer depends on. |

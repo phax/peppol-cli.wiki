@@ -37,9 +37,16 @@ Straightforward, and most of the correctness lives here because most of the logi
 - **Identifiers.** Table-driven tests over valid and invalid values per scheme: length limits, character sets,
   the `NNNN:` prefix rule, case folding, both document type schemes including the wildcard form, and strict
   versus lax factory behaviour. Every rejection asserts *which* rule rejected it, not merely that it failed.
-- **The DNS hash.** Known participant identifier → known DNS label, as fixed vectors. This is exactly the kind of
-  value that a refactor can silently change, and where a wrong answer is invisible until someone's lookup fails.
-  `> TODO(verify): obtain authoritative hash test vectors — from the Peppol Policy for use of Identifiers or from peppol-commons' own tests — rather than generating expected values with the same code under test, which would prove nothing.`
+- **The DNS hash.** An authoritative vector is now available: **SML 1.3.0 §3.1.1** gives
+  `0010:5798000000001` → `XUKHFQABQZIKI3YKVR2FHR4SNFA3PF5VPQ6K4TONV3LMVSY5ARVQ`, and it has been independently
+  reproduced (SHA-256 of the lowercased ID, Base32, trailing `=` stripped). This becomes the anchor test vector,
+  since it comes from the spec rather than from the code under test. Add cases for a mixed-case input (to prove
+  lowercasing happens) and for an identifier whose digest Base32-encodes with padding (to prove stripping happens).
+  `> TODO(verify): whether PFUOI 4.4.0 POLICY 7 supplies further vectors worth adding.`
+- **U-NAPTR URI rules.** Table-driven: a URI with `http`, with userinfo, with a query and with a fragment must each
+  be rejected with the specific rule cited; the four example URLs the spec calls valid must each be accepted.
+- **Endpoint validity windows.** `ServiceActivationDate` in the future and `ServiceExpirationDate` in the past must
+  both make an endpoint unusable, with a missing date meaning unbounded. Tested at a fixed evaluation date.
 - **Code lists.** Counts and spot checks per kind, deprecation flags, and an assertion that every generated enum
   reports the same `CODE_LIST_VERSION` (currently `"9.7"`) — that catches a partial regeneration.
 - **Alias resolution.** A slugified display name resolves to the expected full identifier; an **ambiguous** alias

@@ -25,49 +25,124 @@ explicitly rather than implying reuse.
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
-| `peppol dns hash <participant-id>` | Print the hashed DNS label for a participant. | proposed | `peppol-smp-client`: `AbstractBDXLURLProvider.getHashValueStringRepresentation`. **The algorithm is SHA-256 followed by Base32 with the padding stripped — not MD5.** Verified in source; the full layout is `strip-trailing(base32(sha256(lowercase(ID-VALUE))),"=") + "." + ID-SCHEME + "." + SML-ZONE`. Any documentation or memory saying MD5 refers to a provider that no longer exists in this version. |
-| `peppol dns name <participant-id>` | Print the complete DNS name, including scheme and SML zone. | proposed | `getDNSNameOfParticipant`. Zone comes from `ESML` via the selected network. |
+| `peppol dns hash <participant-id>` | Print the hashed DNS label for a participant. | proposed | **Now confirmed against SML 1.3.0 §3.1.1**, which matches the `peppol-commons` implementation exactly: SHA-256 over the **lowercased** participant ID, Base32-encoded, with trailing `=` removed (RFC 6234; POLICY 7 of PFUOI 4.4.0). Not MD5 — documentation saying so refers to a provider removed from the library. Library: `AbstractBDXLURLProvider.getHashValueStringRepresentation`. **The spec supplies a test vector**, reproduced and confirmed: `0010:5798000000001` → `XUKHFQABQZIKI3YKVR2FHR4SNFA3PF5VPQ6K4TONV3LMVSY5ARVQ`. |
+| `peppol dns name <participant-id>` | Print the complete DNS name, including scheme and SML zone. | proposed | Spec format: `<hash over recipientID>.<schemeID>.<SML domain>`. `getDNSNameOfParticipant`; zone from `ESML` via the selected network. |
 | `peppol dns resolve <participant-id>` | Walk the whole chain step by step — lowercase, hash, DNS name, NAPTR/U-NAPTR lookup, resolved SMP URL — showing each step's input, output and timing, and stopping at the first failure with a clear statement of *which* step failed. | proposed | `getSMPURIOfParticipant`; U-NAPTR resolution via `ph-dns` (`NaptrLookup`, `NaptrResolver`) and `dnsjava`. The provider exposes `setUseNaptrDebug`, `customDNSServers()` and `setUseDNSCache`, which map naturally onto `--verbose`, `--dns-server` and `--no-cache`. This step-by-step output is the single most valuable diagnostic in the tool. |
+| `peppol dns resolve --check-uri-rules` | Validate the resolved SMP URL against the rules SML 1.3.0 §2.1.1 places on U-NAPTR URI values, and report each violation. | proposed | Verified, and pleasingly checkable: the URI MUST use only the `https` scheme, MUST NOT carry username/password in the authority, and MUST NOT include query or fragment parts. Scheme and host are case-insensitive, everything else case-sensitive (RFC 3986). A misconfigured SMP registration that still "works" for some clients is exactly the kind of latent fault a diagnostic tool should surface. Combine with the SMP spec's port-443 requirement for a complete conformance check of the registration. |
+| NAPTR service name filtering | Select the right record among several. | proposed | Spec: the service name **MUST** be `Meta:SMP` and no other name may be used for this purpose, but a participant's NAPTR query may legitimately return additional records with other service names for other purposes. So the CLI filters by service name and, under `--verbose`, should show the records it discarded — a participant with unexpected extra NAPTR records is worth seeing. The field is case-insensitive per RFC 4848. `peppol-commons` has `DNS_UNAPTR_SERVICE_NAME_META_SMP = "Meta:SMP"`. |
+| `peppol dns resolve --dnssec` | Report whether the resolution chain was DNSSEC-validated, and fail if requested and not available. | proposed | SML 1.3.0 §5 "DNS Spoof Mitigation" recommends that an SML instance use DNSSEC, precisely because a rogue certificate plus DNS poisoning could redirect messages to a malicious access point. Reporting the DNSSEC status of a lookup is therefore a meaningful security diagnostic. `> TODO(verify): whether ph-dns/dnsjava as used here can report DNSSEC validation status, and whether the production and test SML zones are in fact signed.` |
 | `peppol dns resolve --provider peppol\|bdxl\|dbna` | Choose the resolution flavour. | proposed | `PeppolNaptrURLProvider` (Peppol Policy for use of Identifiers; U-NAPTR service name `Meta:SMP`), `BDXLURLProvider` (generic BDXL), `DBNAURLProviderSMP`. Default is the Peppol one. |
 | `peppol dns wait <participant-id>` | Poll until the record resolves, for use after an SML write. | proposed | Plain polling around `dns resolve`; see the waiter convention in [CLI Conventions](CLI-Conventions). |
 | `--network test\|prod` on all of the above | Select the SML zone. | proposed | `EPeppolNetwork` → `ESML`. No zone literals in the CLI's own code. |
 
 ## SML
 
-All SML write operations require the configured client certificate — `ESML` carries a
-`requiresClientCertificate` flag, which is `true` for both the test and production entries.
+Grounded in **Peppol SML 1.3.0** (see [Specifications](Specifications)). The spec settles the question that was
+previously open here, and the answer shapes this whole area:
+
+> **There is no anonymous SML read interface.** Both management interfaces require authentication, and §4.2.2/§4.3.2
+> mandate two-way TLS: the caller authenticates with a client certificate, and the server "must reject TLS clients
+> that do not authenticate with a certificate issued under the Peppol root CA". The authenticated identity
+> determines *which* SMP's data the caller may touch.
+
+So there are two distinct classes of command: things any user can do against DNS, and things only an SMP operator
+can do against their own SML records. Conflating them would be misleading, so the CLI should not.
+
+### Not available: looking up a third party's registration via the SML
+
+`peppol sml query participant <someone-else's-id>` **cannot be implemented.** The only public discovery path is
+DNS, which is what `peppol dns resolve` already does. The `sml` area must not offer a command that implies
+otherwise; `peppol sml query` should either not exist or be an explicit alias that says it is doing a DNS lookup.
+
+### Available to an authenticated SMP operator
+
+Requires the configured SMP client certificate. Operations are SOAP 1.1 over HTTP (WSDLs ship with the spec),
+conforming to WS-I BP 1.1 and BSP 1.0.
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
-| `peppol sml query participant <id>` | Is this participant registered in the SML, and against which SMP? | proposed | `peppol-sml-client`. `> TODO(verify): which SML query operations are actually available to a non-owning client — the management API is largely write-oriented, and a plain DNS lookup may be the only read path. If so, say that plainly and make this command an alias for dns resolve.` |
-| `peppol sml query smp <smp-id>` | Show an SMP's registration. | proposed | `peppol-sml-client`: `ManageServiceMetadataServiceCaller`. `> TODO(verify): read support` |
-| `peppol sml register-smp` | Register an SMP, with its physical address and logical address. | proposed | `ManageServiceMetadataServiceCaller`; SOAP/JAX-WS with WS-Security. Needs the client certificate. Destructive-adjacent: requires `--dry-run`/confirmation. |
-| `peppol sml update-smp` / `delete-smp` | Update or delete an SMP registration. | proposed | Same caller. Deletion is high-impact — it takes every participant of that SMP off the network. Must require explicit confirmation and print the blast radius first. |
-| `peppol sml register-participant <id>` | Register a participant against the configured SMP. | proposed | `ManageParticipantIdentifierServiceCaller`. Bulk form should reuse the list-based API if one exists. `> TODO(verify): whether the SML API supports batch participant registration, and any rate limits a CLI should respect` |
-| `peppol sml delete-participant <id>` | Remove a participant registration. | proposed | Same caller. Confirmation required. |
-| `peppol sml migrate-participant <id>` | Prepare or complete a participant migration between SMPs. | proposed | `CSMLDefault` defines `MAX_MIGRATION_CODE_LENGTH = 24` and a `MIGRATION_CODE_PATTERN` requiring a mix of character classes, so migration codes are clearly part of the API surface; `BDMSLClient` looks like the relevant caller. The CLI can also *generate* a conforming migration code. `> TODO(verify): the exact migration workflow (prepare on the old SMP, complete on the new one?) and which calls belong to which side` |
-| `peppol sml smp-cert-update` | Schedule an SMP certificate rollover. | proposed | `> TODO(verify): whether BDMSLClient exposes a certificate-change operation and what its preconditions are. Listed because certificate rollover is exactly the kind of rare, error-prone operation a CLI should make safe.` |
+| `peppol sml smp read <smp-id>` | Read your own SMP record: the publisher endpoint (domain name or IP) and the SMP ID. | proposed | `ManageServiceMetadata::Read()`. Input `ServiceMetadataPublisherID`, output `ServiceMetadataPublisherService`. `peppol-sml-client`: `ManageServiceMetadataServiceCaller`. |
+| `peppol sml smp create` / `update` | Create or update the SMP record, including its logical and physical address. | proposed | `ManageServiceMetadata::Create()` / `Update()`. The `ServiceMetadataPublisherID` is assigned out of band, so it is configuration, not something the CLI can discover. |
+| `peppol sml smp delete <smp-id>` | Delete the SMP record. | proposed | `ManageServiceMetadata::Delete()`. Highest-impact SML operation — it detaches every participant of that SMP. Confirmation plus blast-radius output mandatory. |
+| `peppol sml participant add <id>` | Register one participant against your SMP. | proposed | `ManageBusinessIdentifier::Create()`. Input is `ServiceMetadataPublisherServiceForParticipant` — the participant identifier plus the SMP ID. Note the spec: exactly **one** SML record per participant regardless of how many services it exposes. |
+| `peppol sml participant add --from <file.csv>` | Register many participants in one call. | proposed | **`CreateList()` exists** — input is a `ParticipantIdentifierPage` with `NextPageIdentifier` absent. So batch registration is a first-class spec operation, not a client-side loop. |
+| `peppol sml participant remove <id>` | Remove one participant registration. | proposed | `Delete()`. |
+| `peppol sml participant remove --from <file.csv>` | Remove many. | proposed | `DeleteList()`. Note the fault semantics: `notFoundFault` is returned if **one or more** of the supplied identifiers is unknown, so partial-failure reporting needs care — the CLI cannot assume all-or-nothing. `> TODO(verify): whether a DeleteList containing one unknown identifier rejects the whole batch or deletes the rest. The spec does not say, and it changes how the command must report.` |
+| `peppol sml participant list` | List every participant registered against your SMP, following pages. | proposed | **`List()` exists**, and is described as being for synchronisation. Input `PageRequest` (SMP ID plus optional `NextPageIdentifier`); output `ParticipantIdentifierPage` with the next page identifier if any. Maps onto the `--all` / `--max-items` pagination convention in [CLI Conventions](CLI-Conventions). **Spec caveat to surface in the output:** the underlying data may change between page requests, so a paged result "may not represent a consistent set of data" — a sync tool must not present it as an atomic snapshot. |
+| `peppol sml migrate prepare <id>` | Step 1 of a migration, run on the **old** SMP: generate and register a migration key. | proposed | `PrepareToMigrate()`, input `MigrationRecord` (SMP ID, participant identifier, migration key). Only the SMP currently publishing that participant may call it. The key then travels to the new SMP out of band — the spec explicitly defines no interface for that. |
+| `peppol sml migrate complete <id> --key <key>` | Step 2, run on the **new** SMP: take over, which repoints DNS. | proposed | `Migrate()`. `PrepareToMigrate()` must have been called with the same key or this fails. After success the participant resolves to the new SMP. |
+| `peppol sml migrate key` | Generate a migration key that satisfies the rules. | proposed | Verified spec rules (§2.2): 8–24 characters; at least 2 lowercase, 2 uppercase and 2 digits; at least 2 from `@ # $ % ( ) [ ] { } * ^ - ! ~ | + =`; no whitespace. A generator is worth having because hand-made keys routinely fail one clause. **See [Library Gaps](Library-Gaps) #15 — the spec contradicts itself here and peppol-commons is more permissive than the spec.** |
+| Certificate rollover | | **rejected for now** | SML 1.3.0 defines no certificate-change operation. Earlier drafts of this page speculated one existed; it does not. If BDMSL offers one as an implementation extension it is out of spec, and the CLI should not present an extension as though it were standard. `> TODO(verify): does BDMSL expose non-spec operations (certificate change, SMP listing) that are worth supporting explicitly as extensions?` |
+| Fault-to-exit-code mapping | | proposed | The spec defines exactly four faults, which map cleanly: `notFoundFault` → 3, `unauthorizedFault` → 7, `badRequestFault` → 2, `internalErrorFault` → 5. All four share the action URI `http://busdox.org/2010/02/locator/fault` and SOAP `Code` = `Sender`. This is a rare case where the exit-code mapping is fully determined by the spec. |
 
 ## SMP — read
+
+Grounded in **Peppol SMP 1.4.0**. The spec defines exactly two GET resources and nothing else:
+
+| Resource | URL | Returns |
+|----------|-----|---------|
+| ServiceGroup | `/{participantId}` | `<ServiceGroup>` — the participant plus references to its ServiceMetadata resources |
+| SignedServiceMetadata | `/{participantId}/services/{docTypeId}` | `<SignedServiceMetadata>`, or a `Redirect` |
+
+Verified binding rules the CLI must respect and can also *check*:
+
+- **TLS is mandatory and the service MUST be operated on port 443** (new in 1.4.0). An SMP reachable only on
+  another port, or over plain HTTP, is non-conformant — which makes this a reportable finding, not just a
+  connection detail.
+- `Content-Type` MUST be `text/xml` or `application/xml`; the body MUST be UTF-8 with an XML declaration whose
+  `encoding` is UTF-8 (value not case-sensitive).
+- HTTP status codes are fixed: **200** retrieved, **404** resource not found, **500** internal error. The service
+  SHOULD NOT use 3xx redirection and clients need not follow it. So `404` → exit 3 and `500` → exit 5, directly.
+- Identifiers are percent-encoded **per path segment** (RFC 3986); the delimiting slashes are not encoded.
+  Participant: `{meta scheme}::{scheme}:{value}`, e.g. `iso6523-actorid-upis::0010:5798000000001`. Document type:
+  `{scheme}::{value}`. The base URL from the NAPTR lookup may carry a constant path prefix.
+
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
 | `peppol smp service-group <participant-id>` | List the participant's service group: every document type it declares. | proposed | `peppol-smp-client`: `SMPClientReadOnly.getServiceGroup` / `getAllDocumentTypes`. |
-| `peppol smp metadata <participant-id> <doctype-id>` | Fetch the service metadata: processes, endpoints, transport profiles, certificates, activation and expiry dates. | proposed | `SMPClientReadOnly.getServiceMetadata`; `getEndpoint`, `getEndpointAt`, `isEndpointValidAt`, `getEndpointAddress`, `getEndpointCertificate`. |
-| `peppol smp verify-signature <participant-id> [<doctype-id>]` | Verify the SMP response's XML signature against the SMP trust store, and report the signing certificate. | proposed | `smp-client-base`: `SMPHttpResponseHandlerSigned` (signature verification is on by default, with secure validation on) and `TrustStoreBasedX509KeySelector`, which also supports revocation checking via `ERevocationCheckMode` and a soft-fail switch. Trust store from `PeppolTrustStores.Config2025` SMP entries. |
+| `peppol smp metadata <participant-id> <doctype-id>` | Fetch the service metadata and show every field the spec defines per endpoint. | proposed | `SMPClientReadOnly.getServiceMetadata`; `getEndpoint`, `getEndpointAt`, `isEndpointValidAt`, `getEndpointAddress`, `getEndpointCertificate`. Spec fields worth surfacing, not just the obvious ones: `EndpointReference` (a WS-Addressing EPR), `@transportProfile` (e.g. `peppol-transport-as4-v2_0`), `RequireBusinessLevelSignature`, `MinimumAuthenticationLevel`, `ServiceActivationDate`, `ServiceExpirationDate`, `Certificate` (PEM), `ServiceDescription`, `TechnicalContactUrl`, `TechnicalInformationUrl`. The last two are exactly what a support engineer wants and no other tool shows conveniently. |
+| Activation and expiry are **normative**, not informational | An endpoint outside its validity window must be treated as unusable. | proposed | Spec: "Senders MUST ignore services that are not yet activated" and "MUST ignore services that are expired"; a missing activation date means "valid since forever" and a missing expiration date "valid until eternity". Both are `xs:dateTime`. So `can-receive` must **exclude** out-of-window endpoints and say why — reporting an expired endpoint as usable would be a correctness bug. `isEndpointValidAt` exists for this, and takes an explicit date, which is also what makes it testable. |
+| `peppol smp verify-signature <participant-id> [<doctype-id>]` | Verify the SMP response's XML signature against the SMP trust store, report the signing certificate, **and check the signature conforms to the mandated profile** — an enveloped signature with exactly one `enveloped-signature` transform, `KeyInfo/X509Data/X509Certificate` present, inclusive c14n (`REC-xml-c14n-20010315`), `rsa-sha256` signature method and `sha256` digest method. A signature that verifies but uses a non-conformant algorithm is a finding worth reporting. | proposed | `smp-client-base`: `SMPHttpResponseHandlerSigned` (signature verification is on by default, with secure validation on) and `TrustStoreBasedX509KeySelector`, which also supports revocation checking via `ERevocationCheckMode` and a soft-fail switch. Trust store from `PeppolTrustStores.Config2025` SMP entries. |
 | `peppol smp can-receive <participant-id> <doctype-id> [<process-id>]` | **The flagship command.** One question, one answer: can this participant receive this document, and if so at which endpoint URL, over which transport profile, with which certificate? Reports the failing step when the answer is no. | proposed | Composes `dns resolve` + `getServiceMetadata` + endpoint selection + certificate check. Must handle **wildcard document types** — `PeppolWildcardSelector.findPeppolDoctypeWildcardMatch` exists for exactly this and is essential for PINT correctness. Exit code 3 when not registered, 4 when registered but unable to receive. |
 | `peppol smp lookup <participant-id>` | Convenience: resolve the SMP, then list everything found, in one call. | proposed | Composition of the above. |
 | `--flavour peppol\|bdxr1\|bdxr2` | Query a non-Peppol-flavoured SMP. | proposed | Peppol: `SMPClientReadOnly` (`peppol-smp-client`). OASIS BDXR SMP 1.0: `BDXRClientReadOnly`; 2.0: `BDXR2ClientReadOnly` (both in `smp-client-base`). Flavour discriminator `ESMPAPIType` lives in `edelivery-commons`. |
-| `--follow-redirects` | Follow SMP redirects. | proposed | `smp-client-base`: `ISMPFollowRedirectCallback`. Redirects change which SMP answers, so the output must say a redirect was followed. |
+| `--follow-redirects` | Follow an SMP redirect to a secondary SMP. | proposed | `smp-client-base`: `ISMPFollowRedirectCallback`. Spec rules: **only one degree of redirect is allowed** — a redirect resource cannot point to another redirect — and clients are not required to follow more than one. So the CLI follows at most one hop and reports a redirect chain as a malformed-SMP finding rather than following it. Redirects change which SMP answered, so the output must always say so. |
+| Redirect certificate check | When following a redirect, verify the destination SMP's signing certificate is the one the redirecting SMP vouched for. | proposed | Spec §5.5.3: the redirecting SMP stores the unique identifier of the destination SMP's signing certificate, and the client **SHOULD** validate that the destination's actual certificate matches it. This is a real security check that clients commonly skip; a diagnostic tool is the right place to actually perform it and report the result. `> TODO(verify): which field carries that "unique identifier" in the Redirect element and how it is compared — the spec names the concept but this page should not guess the mechanics.` |
 | JSON output for all of the above | | proposed | `peppol-smp-client`: `SMPJsonResponse` already renders SMP query results to JSON with stable field-name constants. Strong candidate for the `result` payload, so the CLI does not invent a second SMP JSON shape. |
 
 ## SMP — write
 
-Requires SMP REST API credentials, and a `--dry-run` plus confirmation for everything.
+> **Important finding from SMP 1.4.0 §3:** the specification "defines a REST-based interface for **retrieving**
+> Service Metadata, but **does not specify interfaces for creating, updating, deleting and managing** Service
+> Metadata, or any internal data storage formats." The stated goal is to let SMPs expose data from any back end.
+
+So there is **no standard Peppol SMP write API.** The write operations in `peppol-smp-client`'s `SMPClient`
+(`saveServiceGroup`, `saveServiceInformation`, `saveServiceRedirect`, `deleteServiceGroup`,
+`deleteServiceRegistration`, with `BasicAuthClientCredentials`) implement the widely-supported BusDox-era
+convention, not a normative interface. Consequences that must be stated in the CLI's own documentation:
+
+- **Write commands are implementation-dependent.** They will work against SMPs that implement that convention and
+  fail against ones that do not. The tool should say which implementations it is known to work with, rather than
+  implying universal support.
+- A write failure may mean "your SMP does not support this API", which is a different diagnosis from bad
+  credentials or bad data. That deserves its own error message.
+- Anything relying on this convention is at risk if an implementation changes it, since no spec pins it.
+- The SMP spec does note (§3) that adding or removing participants in an SMP requires reflecting custody in the
+  SML — so `peppol smp create-participant` and `peppol sml participant add` are two halves of one real operation.
+  **A combined command is the genuinely useful one**, and the CLI should offer it rather than leaving users to
+  remember the second step.
+
+`> TODO(decide): which SMP implementations must the write commands support? phoss-SMP certainly; what else, and should an unsupported SMP be detected up front rather than failing mid-operation?`
+`> TODO(verify): whether any OpenPeppol document standardises an SMP management API that supersedes the BusDox convention. If one exists, it should be the target instead.`
+
+Requires SMP credentials, and a `--dry-run` plus confirmation for everything.
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
 | `peppol smp create-participant <id>` | Create a service group. | proposed | `peppol-smp-client`: `SMPClient.saveServiceGroup`, authenticated with `BasicAuthClientCredentials`. |
+| `peppol participant onboard <id>` | Do both halves of onboarding in the right order: create the service group in the SMP **and** register the participant in the SML, then optionally wait for DNS. | proposed | Composes `smp create-participant` + `sml participant add` + `dns wait`. The SMP spec explicitly notes that SMP custody must be reflected in the SML, so the two-step nature is inherent, not an implementation quirk. Must be resumable and must report which half succeeded when one fails — a participant in the SMP but not the SML is a real and confusing half-state. |
+| `peppol participant offboard <id>` | The reverse, in the reverse order. | proposed | Remove from the SML first so nothing resolves to metadata that is about to disappear, then delete from the SMP. `> TODO(verify): confirm that SML-first is the correct order for removal.` |
 | `peppol smp delete-participant <id>` | Delete a service group and everything under it. | proposed | `SMPClient.deleteServiceGroup`. Highest-impact command in the tool; print what will be removed and require confirmation. |
 | `peppol smp set-endpoint …` | Create or update service information for a document type: process, endpoint URL, transport profile, certificate, validity window. | proposed | `SMPClient.saveServiceInformation`. |
 | `peppol smp delete-endpoint …` | Remove service information. | proposed | `SMPClient.deleteServiceRegistration`. |

@@ -22,9 +22,9 @@ participate in the network's message exchange.
 |------|----------------|
 | Identifiers | Validate and normalise participant, document type and process identifiers; explain scheme rules, checksums and deprecations. |
 | DNS / Discovery | Compute the participant hash and walk the full resolution chain step by step, so a failed lookup can be attributed to a specific step. |
-| SML | Query participant and SMP registrations; register and delete SMPs and participants. |
+| SML | Read and list your own SMP's registrations (authenticated, mTLS), register and delete SMPs and participants, and drive the two-step participant migration. Third-party lookups go through DNS, because the SML has no anonymous read interface. |
 | SMP (read) | Service group listing, service metadata retrieval, signature verification, and the combined "can X receive Y?" answer. |
-| SMP (write) | Manage participants and endpoints through the SMP REST API, including bulk import and export. |
+| SMP (write) | Manage participants and endpoints through the SMP management API, including bulk import and export — with the caveat that this API is **not** standardised by the Peppol SMP specification and is therefore implementation-dependent. |
 | Peppol Directory | Search, and fetch a participant's business card. |
 | Certificates / PKI | Verify AP and SMP certificates against the Peppol CA chain, check expiry and revocation, extract the Seat ID, and provide keystore helpers. |
 | Code lists | Browse, search and diff the Peppol code lists offline; flag deprecated entries. |

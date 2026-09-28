@@ -114,7 +114,19 @@ whether it belongs in `peppol-commons` rather than in the CLI, since the problem
 See the alias rules in [CLI Conventions](CLI-Conventions) and the feature entries in
 [Feature Catalogue](Feature-Catalogue).
 
-## 10. Additional questions raised while writing this wiki
+## 10. Which SMP implementations must the write commands support?
+
+Newly raised, and now unavoidable: SMP 1.4.0 §3 states that the specification does **not** define interfaces for
+creating, updating, deleting or managing service metadata. The write API that `peppol-smp-client` speaks is the
+widely-implemented BusDox-era convention, not a normative interface.
+
+So "SMP write" cannot be specified as *the* SMP API. Decisions needed: which implementations are in scope
+(phoss-SMP certainly), whether the tool should detect an unsupported SMP up front rather than failing part-way
+through, and how prominently the documentation must say that these commands are implementation-dependent.
+
+See the SMP write section of the [Feature Catalogue](Feature-Catalogue).
+
+## 11. Additional questions raised while writing this wiki
 
 These came out of drafting and need an owner:
 

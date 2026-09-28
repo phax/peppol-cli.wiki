@@ -72,6 +72,19 @@ verified in picocli 4.7.7 sources), the rest are ours.
 | 6 | CONFIG | Configuration error: config file missing/unparseable, required profile or credential absent, keystore not loadable. |
 | 7 | AUTH | Authentication or authorisation rejected by the remote service (HTTP 401/403 from an SMP or Phorm). |
 
+Two mappings are fixed by the specifications rather than chosen by us, which is worth stating because it makes
+them non-negotiable:
+
+| Remote condition | Source | Exit code |
+|------------------|--------|-----------|
+| SMP returns HTTP 404 | SMP 1.4.0 §5.1 — "must be returned if a specific resource could not be found" | 3 |
+| SMP returns HTTP 500 | SMP 1.4.0 §5.1 — internal processing error | 5 |
+| SML `notFoundFault` | SML 1.3.0 §3.1.4.1 | 3 |
+| SML `unauthorizedFault` | SML 1.3.0 §3.1.4.2 | 7 |
+| SML `badRequestFault` | SML 1.3.0 §3.1.4.3 — "the operation request was incorrect in some way" | 2 |
+| SML `internalErrorFault` | SML 1.3.0 §3.1.4.4 | 5 |
+| Phorm HTTP 403 | Verified in its source (`X-Token` mismatch) | 7 |
+
 Rules:
 - "Not found" (3) and "found but invalid" (4) are deliberately different. `peppol smp can-receive` returning 3
   means *this participant is not registered*; returning 4 means *registered, but cannot receive what you asked for*.
