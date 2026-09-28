@@ -116,17 +116,19 @@ whether it belongs in `peppol-commons` rather than in the CLI, since the problem
 See the alias rules in [CLI Conventions](CLI-Conventions) and the feature entries in
 [Feature Catalogue](Feature-Catalogue).
 
-## 10. Which SMP implementations must the write commands support?
+## 10. SMP write scope — **resolved: phoss-SMP, and the area name says so**
 
-Newly raised, and now unavoidable: SMP 1.4.0 §3 states that the specification does **not** define interfaces for
-creating, updating, deleting or managing service metadata. The write API that `peppol-smp-client` speaks is the
-widely-implemented BusDox-era convention, not a normative interface.
+SMP 1.4.0 §3 defines no create/update/delete interface, so the write API `peppol-smp-client` speaks is in practice
+the phoss-SMP one. Rather than hide that behind a generic `smp` area, the write commands live under their own
+**`phoss-smp`** area — see [CLI Conventions](CLI-Conventions) and the
+[Feature Catalogue](Feature-Catalogue). `peppol smp …` stays the specified read interface that works against any
+conformant SMP.
 
-So "SMP write" cannot be specified as *the* SMP API. Decisions needed: which implementations are in scope
-(phoss-SMP certainly), whether the tool should detect an unsupported SMP up front rather than failing part-way
-through, and how prominently the documentation must say that these commands are implementation-dependent.
+That makes the portability boundary visible instead of documented-in-a-footnote, and leaves room for a future
+`peppol <other>-smp` area without renaming anything. Other implementations that happen to expose the same API are
+likely to work, but the tool promises nothing about them.
 
-See the SMP write section of the [Feature Catalogue](Feature-Catalogue).
+Remaining detail: `> TODO(decide): the area spelling — phoss-smp or phosssmp — and whether the tool should detect an incompatible SMP up front rather than failing part-way through.`
 
 ## 11. Additional questions raised while writing this wiki
 

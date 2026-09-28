@@ -55,7 +55,7 @@ confirmation and dry-run conventions settled before it starts.
 
 | Item | Notes |
 |------|-------|
-| SMP write | Create, update and delete participants and endpoints via the SMP management API. Scope depends on [Open Questions](Open-Questions) #10 — the API is not standardised, so "which SMPs are supported" must be answered first. |
+| phoss-SMP write | Create, update and delete participants and endpoints via the phoss-SMP write API, in the `phoss-smp` area. |
 | SML | SMP record read/create/update/delete, participant add/remove (single and `CreateList`/`DeleteList` batch), `List()` paging, and the two-step migration with key generation. All authenticated via mTLS. |
 | Combined onboarding | `peppol participant onboard` / `offboard`, doing the SMP and SML halves in the right order with clear half-state reporting. Arguably the single most useful M3 command. |
 | Bulk | `peppol bulk lookup` over a CSV, plus SMP bulk import and export. |

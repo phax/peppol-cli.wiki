@@ -107,44 +107,54 @@ Verified binding rules the CLI must respect and can also *check*:
 | Redirect certificate check | When following a redirect, verify the destination SMP's signing certificate is the one the redirecting SMP vouched for. | proposed | Spec §5.5.3: the redirecting SMP stores the unique identifier of the destination SMP's signing certificate, and the client **SHOULD** validate that the destination's actual certificate matches it. This is a real security check that clients commonly skip; a diagnostic tool is the right place to actually perform it and report the result. `> TODO(verify): which field carries that "unique identifier" in the Redirect element and how it is compared — the spec names the concept but this page should not guess the mechanics.` |
 | JSON output for all of the above | | proposed | `peppol-smp-client`: `SMPJsonResponse` already renders SMP query results to JSON with stable field-name constants. Strong candidate for the `result` payload, so the CLI does not invent a second SMP JSON shape. |
 
-## SMP — write
+## phoss-SMP — write
 
 > **Important finding from SMP 1.4.0 §3:** the specification "defines a REST-based interface for **retrieving**
 > Service Metadata, but **does not specify interfaces for creating, updating, deleting and managing** Service
 > Metadata, or any internal data storage formats." The stated goal is to let SMPs expose data from any back end.
 
-So there is **no standard Peppol SMP write API.** The write operations in `peppol-smp-client`'s `SMPClient`
+So there is **no standard Peppol SMP write API.** What `peppol-smp-client`'s `SMPClient` speaks
 (`saveServiceGroup`, `saveServiceInformation`, `saveServiceRedirect`, `deleteServiceGroup`,
-`deleteServiceRegistration`, with `BasicAuthClientCredentials`) implement the widely-supported BusDox-era
-convention, not a normative interface. Consequences that must be stated in the CLI's own documentation:
+`deleteServiceRegistration`, with `BasicAuthClientCredentials`) is in practice the **phoss-SMP write API**, not a
+normative interface.
 
-- **Write commands are implementation-dependent.** They will work against SMPs that implement that convention and
-  fail against ones that do not. The tool should say which implementations it is known to work with, rather than
-  implying universal support.
+**Decision: these commands live under their own `phoss-smp` area rather than under `smp`.** The area name states
+what the commands actually talk to, so nobody mistakes them for standardised Peppol operations, and the split is
+visible at a glance: `peppol smp …` is the specified read interface that works against any conformant SMP, while
+`peppol phoss-smp …` is implementation-specific administration. It also leaves room for a future `peppol <other>-smp`
+area should another implementation's API ever be worth supporting, without renaming anything.
+
+`> TODO(decide): area spelling — phoss-smp (hyphenated, consistent with the hyphenated action names, recommended) or phosssmp.`
+
+Consequences that must be stated in the CLI's own documentation:
+
+- **Write commands are implementation-specific by construction**, and the area name says so. They are developed and
+  tested against phoss-SMP. Other SMP implementations may happen to expose the same API — several do — and are then
+  likely to work, but that is not a promise the tool makes.
 - A write failure may mean "your SMP does not support this API", which is a different diagnosis from bad
   credentials or bad data. That deserves its own error message.
 - Anything relying on this convention is at risk if an implementation changes it, since no spec pins it.
 - The SMP spec does note (§3) that adding or removing participants in an SMP requires reflecting custody in the
-  SML — so `peppol smp create-participant` and `peppol sml participant add` are two halves of one real operation.
+  SML — so `peppol phoss-smp create-participant` and `peppol sml participant add` are two halves of one real operation.
   **A combined command is the genuinely useful one**, and the CLI should offer it rather than leaving users to
   remember the second step.
 
-`> TODO(decide): which SMP implementations must the write commands support? phoss-SMP certainly; what else, and should an unsupported SMP be detected up front rather than failing mid-operation?`
+`> TODO(decide): should the tool detect up front that the configured SMP does not speak this API, rather than failing part-way through a multi-step operation?`
 `> TODO(verify): whether any OpenPeppol document standardises an SMP management API that supersedes the BusDox convention. If one exists, it should be the target instead.`
 
 Requires SMP credentials, and a `--dry-run` plus confirmation for everything.
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|
-| `peppol smp create-participant <id>` | Create a service group. | proposed | `peppol-smp-client`: `SMPClient.saveServiceGroup`, authenticated with `BasicAuthClientCredentials`. |
-| `peppol participant onboard <id>` | Do both halves of onboarding in the right order: create the service group in the SMP **and** register the participant in the SML, then optionally wait for DNS. | proposed | Composes `smp create-participant` + `sml participant add` + `dns wait`. The SMP spec explicitly notes that SMP custody must be reflected in the SML, so the two-step nature is inherent, not an implementation quirk. Must be resumable and must report which half succeeded when one fails — a participant in the SMP but not the SML is a real and confusing half-state. |
+| `peppol phoss-smp create-participant <id>` | Create a service group. | proposed | `peppol-smp-client`: `SMPClient.saveServiceGroup`, authenticated with `BasicAuthClientCredentials`. |
+| `peppol participant onboard <id>` | Do both halves of onboarding in the right order: create the service group in the SMP **and** register the participant in the SML, then optionally wait for DNS. Sits in its own `participant` area because it spans `phoss-smp` and `sml`. | proposed | Composes `smp create-participant` + `sml participant add` + `dns wait`. The SMP spec explicitly notes that SMP custody must be reflected in the SML, so the two-step nature is inherent, not an implementation quirk. Must be resumable and must report which half succeeded when one fails — a participant in the SMP but not the SML is a real and confusing half-state. |
 | `peppol participant offboard <id>` | The reverse, in the reverse order. | proposed | Remove from the SML first so nothing resolves to metadata that is about to disappear, then delete from the SMP. `> TODO(verify): confirm that SML-first is the correct order for removal.` |
-| `peppol smp delete-participant <id>` | Delete a service group and everything under it. | proposed | `SMPClient.deleteServiceGroup`. Highest-impact command in the tool; print what will be removed and require confirmation. |
-| `peppol smp set-endpoint …` | Create or update service information for a document type: process, endpoint URL, transport profile, certificate, validity window. | proposed | `SMPClient.saveServiceInformation`. |
-| `peppol smp delete-endpoint …` | Remove service information. | proposed | `SMPClient.deleteServiceRegistration`. |
-| `peppol smp set-redirect …` | Create an SMP redirect. | proposed | `SMPClient.saveServiceRedirect`. |
-| `peppol smp export [<participant-id>]` | Export one or all participants to a file. | proposed | Built on the read side. Format decision: `> TODO(decide): reuse the SMP implementation's own import/export XML format so exports are interchangeable with the server UI, or define a CLI-native format? Reusing an existing format is far more useful, if one is specified.` |
-| `peppol smp import <file>` | Bulk create/update from an export file or CSV. | proposed | Needs per-row error handling, a summary, and a documented all-or-nothing versus best-effort choice. `> TODO(decide): which one?` |
+| `peppol phoss-smp delete-participant <id>` | Delete a service group and everything under it. | proposed | `SMPClient.deleteServiceGroup`. Highest-impact command in the tool; print what will be removed and require confirmation. |
+| `peppol phoss-smp set-endpoint …` | Create or update service information for a document type: process, endpoint URL, transport profile, certificate, validity window. | proposed | `SMPClient.saveServiceInformation`. |
+| `peppol phoss-smp delete-endpoint …` | Remove service information. | proposed | `SMPClient.deleteServiceRegistration`. |
+| `peppol phoss-smp set-redirect …` | Create an SMP redirect. | proposed | `SMPClient.saveServiceRedirect`. |
+| `peppol phoss-smp export [<participant-id>]` | Export one or all participants to a file. | proposed | Built on the read side. Format decision: `> TODO(decide): reuse the SMP implementation's own import/export XML format so exports are interchangeable with the server UI, or define a CLI-native format? Reusing an existing format is far more useful, if one is specified.` |
+| `peppol phoss-smp import <file>` | Bulk create/update from an export file or CSV. | proposed | Needs per-row error handling, a summary, and a documented all-or-nothing versus best-effort choice. `> TODO(decide): which one?` |
 
 ## Directory
 

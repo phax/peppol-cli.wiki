@@ -16,7 +16,9 @@ Exactly two levels before the arguments. No deeper nesting; if an area grows too
 | `id` | Identifier validation and inspection | `peppol id validate`, `peppol id inspect` |
 | `dns` | Hash calculation and the DNS resolution chain | `peppol dns hash`, `peppol dns resolve` |
 | `sml` | SML queries and registrations | `peppol sml query`, `peppol sml register-smp` |
-| `smp` | SMP read and write | `peppol smp lookup`, `peppol smp can-receive` |
+| `smp` | SMP read, per Peppol SMP 1.4.0 | `peppol smp lookup`, `peppol smp can-receive` |
+| `phoss-smp` | SMP administration via the phoss-SMP write API | `peppol phoss-smp create-participant`, `peppol phoss-smp set-endpoint` |
+| `participant` | Operations spanning SMP and SML | `peppol participant onboard`, `peppol participant offboard` |
 | `dir` | Peppol Directory | `peppol dir search`, `peppol dir businesscard` |
 | `cert` | Certificates and PKI | `peppol cert verify`, `peppol cert info` |
 | `endpoint` | Transport-level diagnostics | `peppol endpoint tls`, `peppol endpoint http` |
@@ -26,6 +28,20 @@ Exactly two levels before the arguments. No deeper nesting; if an area grows too
 | `bulk` | Run a lookup over many participants | `peppol bulk lookup` |
 
 Supporting commands: `peppol help [area [action]]`, `peppol version`, `peppol completion <shell>`, `peppol config show`.
+
+### Why `smp` and `phoss-smp` are separate areas
+
+Peppol SMP 1.4.0 specifies a **read** interface only — §3 states it "does not specify interfaces for creating,
+updating, deleting and managing Service Metadata". Every write operation therefore targets an implementation's own
+API, in practice phoss-SMP's.
+
+Putting those under `smp` alongside the specified read commands would imply a standardisation that does not exist,
+and would leave a user unable to tell which of two adjacent commands is portable. So the area name carries the
+information: `peppol smp …` works against any conformant SMP, `peppol phoss-smp …` targets a specific
+implementation. A future `peppol <other>-smp` area can be added without renaming anything.
+
+Commands that genuinely span both — onboarding a participant requires the SMP *and* the SML — live in the
+`participant` area rather than being arbitrarily filed under one of the two.
 
 ## Global options
 
