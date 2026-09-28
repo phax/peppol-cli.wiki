@@ -46,7 +46,7 @@ provide a mock AP. Diagnostics stop at the transport layer: TLS and HTTP reachab
 
 **Context.** Transaction Statistics Reports and End User Statistics Reports are produced by a service provider
 from its own message history and submitted under its own identity. The input data lives in the AP's database;
-the reporting libraries already exist (`> TODO(verify): confirm that peppol-reporting is the intended library and its current scope`).
+the reporting libraries already exist (`> TODO(verify): a peppol-reporting project exists alongside this one; confirm it is the intended library for TSR/EUSR and what its current scope is`).
 A CLI has neither the message history nor a legitimate claim to the submitting identity.
 
 **Decision.** `peppol-cli` does not submit TSR or EUSR reports.
@@ -83,8 +83,16 @@ type / customization ID **auto-detection** is done locally, so the user does not
   since invoices are commercially sensitive. Pointing the tool at a third-party instance is a data-sharing
   decision the user must make knowingly.
 - A transport error must be clearly distinguishable from a validation failure — hence exit code 5 versus 4.
-- `> TODO(verify): the Phorm HTTP API — endpoint path, request format, authentication and report format — before any of this is specified in detail`
-- `> TODO(verify): whether a reusable client library for Phorm exists, or whether the CLI needs its own thin HTTP client`
+- The Phorm API has since been verified against its source, and the details are recorded in the
+  [Feature Catalogue](Feature-Catalogue): `POST /api/dd_and_validate` and `POST /api/validate/{vesid}`, the raw
+  document as the request body, a shared secret in the `X-Token` header, and JSON/XML/HTML reports selected by
+  the `Accept` header.
+- **No reusable Phorm client library exists** — verified. `com.helger:phorm` is the server WAR; the only existing
+  caller is `phoss-ap`'s `PhormDocumentVerifier`, which is coupled to `phoss-ap` and not reusable as-is. So this
+  decision carries a cost: either a private client in `peppol-cli`, or extracting a shared `phorm-client`. See
+  [Library Gaps](Library-Gaps) #3.
+- Local document type detection is available through the `ddd` library
+  (`DocumentDetailsDeterminator.findDocumentDetails`), so auto-detection does not require a server round trip.
 
 **Status.** accepted
 

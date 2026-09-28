@@ -23,6 +23,8 @@ the network.
 | SMP read | `peppol smp service-group`, `peppol smp metadata`, `peppol smp verify-signature`, `peppol smp can-receive`. |
 | Code lists | `peppol codelist list`, `peppol codelist search`, offline bundled data. |
 | Shell completion | Generated scripts shipped in the archive. |
+| Test tiers T1–T3 | Unit, component and CLI integration tests, plus the golden-file JSON contract tests. Set up **with** the code, not after — see [Testing Strategy](Testing-Strategy). |
+| Test tier T6 | Packaging tests, which is also what catches the shaded-JAR SPI problem. |
 
 **M1 is done when** `peppol smp can-receive` gives a correct answer with a correct exit code for a real
 participant on both networks, and its JSON output is documented.
@@ -38,7 +40,8 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 | Directory | `peppol dir search`, `peppol dir businesscard`. |
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
 | Phorm validation | `peppol validate file` against a configured instance, with local document type auto-detection. |
-| Code list diff | `peppol codelist diff`, deprecation flagging. |
+| Code list diff | Deprecation flagging is straightforward. **`peppol codelist diff` is blocked** on [Library Gaps](Library-Gaps) #4 — one JAR exposes one code list version — so it may slip to "Later". |
+| Test tier T4 | Live read-only tests against the test network, nightly. |
 
 **M2 is done when** a failing exchange can be diagnosed end to end — registration, metadata, certificate
 trust, TLS, reachability — from one tool.
@@ -54,8 +57,24 @@ confirmation and dry-run conventions settled before it starts.
 | SML write | Register and delete SMPs and participants. |
 | Bulk | `peppol bulk lookup` over a CSV, plus SMP bulk import and export. |
 | Safety rails | `--dry-run`, and an explicit confirmation or `--yes` for every destructive action. `> TODO(decide): make --dry-run the default for write commands?` |
+| Test tier T5 | Live write tests against project-owned test-network resources, manually approved. **Blocked** unless such resources exist — see [Testing Strategy](Testing-Strategy). |
 
 **M3 is done when** an SMP operator can do their routine participant maintenance without the web UI.
+
+## Upstream dependencies
+
+Some milestone contents depend on gaps in the libraries rather than on work in this project. These should be
+scheduled upstream first, or the features move milestone. Full detail in [Library Gaps](Library-Gaps).
+
+| Needed for | Gap | Milestone at risk |
+|-----------|-----|-------------------|
+| `peppol id check-value` (GLN) | No GLN check-digit validator | M1 — ships syntax-only validation otherwise |
+| `peppol dir search` | No Directory search client | M2 |
+| `peppol validate *` | No reusable Phorm client | M2 — a private client works, but duplicates `phoss-ap` |
+| `peppol codelist diff` | No runtime code list version access | M2 → probably "Later" |
+| `peppol sml query` | Unclear whether an SML read path exists | M3 — may become an alias for `dns resolve` |
+| `peppol cert seat-id` | No Seat ID extraction helper | M2 |
+| Config discovery | `ph-config` has no XDG/`%APPDATA%` discovery | M1 — needed either way, better solved upstream |
 
 ## Later
 
