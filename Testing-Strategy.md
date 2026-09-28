@@ -89,10 +89,14 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
 - **DNS.** A stub resolver returning prepared NAPTR results, plus the failure shapes: NXDOMAIN, a NAPTR record
   with no usable service, a timeout, and a malformed record.
 - **Directory.** Stub the search endpoint with recorded result lists, validated against the shipped
-  `directory-search-result-list-v1.xsd`. Required failure cases: an empty query (HTTP 400 → exit 2), paging past
-  the 1000-result cap (HTTP 400), and **HTTP 429 with `Retry-After: 2`** — the last one must prove the client backs
-  off and honours the header rather than retrying immediately, because a bulk run that ignores it will get the user
-  rate-limited in production.
+  `directory-search-result-list-v1.xsd` and unmarshalled with `PDResultListMarshaller`. Paging assertions should be
+  driven by the response's own metadata: given `total-result-count` = 347 with `result-page-count` = 20, `--all`
+  must make the expected number of requests and stop, and the reported summary must say 347. A fixture with
+  `total-result-count` above 1000 must produce an explicit "truncated by the server" statement rather than a silent
+  stop. Also assert `deleted` entities are filtered or flagged, never presented as live. Required failure cases: an
+  empty query (HTTP 400 → exit 2), paging past the 1000-result cap (HTTP 400), and **HTTP 429 with
+  `Retry-After: 2`** — the last must prove the client backs off and honours the header rather than retrying
+  immediately, because a bulk run that ignores it will get the user rate-limited in production.
 - **Certificates.** A small, committed test PKI — self-signed root, intermediate, leaf — so chain validation,
   expiry and revocation handling can be tested deterministically. Includes an already-expired leaf and a
   not-yet-valid leaf, generated at fixed dates rather than relative to "now".
