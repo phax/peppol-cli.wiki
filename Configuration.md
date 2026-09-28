@@ -118,8 +118,25 @@ Notes grounded in verified source:
   `verification.phorm.token` for the same two values — worth staying consistent with in spirit.
 - Phorm authenticates with a shared secret sent in the **`X-Token`** HTTP header, so `peppol.cli.phorm.token`
   is a plain secret and belongs in the credentials file.
-- `> TODO(verify): the actual SML DNS zone names and SML management endpoint URLs for the test and production networks. Do not fill these in from memory — take them from peppol-commons' SML configuration enum, and consider reading them from that library at runtime instead of duplicating them in shipped defaults.`
-- `> TODO(verify): whether the Peppol Directory URLs should likewise be taken from a peppol-commons constant rather than hard-coded here.`
+- **The built-in network profiles should not be hard-coded here at all.** `peppol-commons` already models them:
+  `EPeppolNetwork.TEST` and `EPeppolNetwork.PRODUCTION` each pair a Directory URL with an `ESML` entry, and `ESML`
+  carries the DNS zone, the management service URL and a "requires client certificate" flag. `--network test|prod`
+  should map straight onto `EPeppolNetwork`, so the values track the library rather than this wiki.
+  The values below are quoted from `ESML` and `EPeppolNetwork` in peppol-commons 13.0.1-SNAPSHOT for review only:
+
+  | Network | SML DNS zone | SML management URL | Directory URL |
+  |---------|--------------|--------------------|---------------|
+  | `test` | `participant.sml.test.tech.peppol.org.` | `https://api.sml.test.tech.peppol.org/edelivery-sml` | `https://test-directory.peppol.eu` |
+  | `prod` | `participant.sml.prod.tech.peppol.org.` | `https://api.sml.prod.tech.peppol.org/edelivery-sml` | `https://directory.peppol.eu` |
+
+  `> TODO(verify): the ESML source comments mark both entries as "valid from March 19th, 2026". Confirm these are the currently correct values and that no transition period or legacy zone still needs to be supported.`
+  `> TODO(verify): ESML also has a DEVELOPMENT_LOCAL entry (zone smj.peppolcentral.org., http://localhost:8080). Should the CLI expose a third built-in profile for it, or is a user-defined profile the right way?`
+- The user-defined profile keys stay in place for private test environments, since `ESML`'s companion `SMLInfo`
+  is builder-based and supports custom SMLs.
+- **Note a possible collision:** `SMPClientConfiguration` in `smp-client-base` has its own `ph-config`-based
+  configuration, reading `application.properties` with a `smp-client.properties` fallback, including its own
+  trust store keys. The CLI must decide whether to configure the SMP client programmatically from its own keys
+  or to let that mechanism read the same files. `> TODO(decide): pick one, because two config mechanisms silently reading different files is a support nightmare.`
 - `> TODO(decide): which authentication schemes the SMP write commands must support. Different SMP implementations differ here, and it drives the .auth.type key.`
 
 ## Secrets
@@ -198,11 +215,12 @@ peppol.cli.http.retries = 2
 # peppol.cli.proxy.nonproxyhosts = localhost,127.0.0.1,*.internal.example.org
 
 # --- Network profile overrides ---------------------------------------------
-# Only needed to deviate from the shipped defaults, e.g. for a private test
-# environment. TODO(verify) the real zone and endpoint values before use.
-# peppol.cli.network.test.sml.zone            = <TODO(verify)>
-# peppol.cli.network.test.sml.management.url  = <TODO(verify)>
-# peppol.cli.network.test.directory.url       = <TODO(verify)>
+# The built-in "test" and "prod" profiles come from peppol-commons
+# (EPeppolNetwork + ESML) and need no configuration. Override these keys only
+# for a private test environment.
+# peppol.cli.network.mine.sml.zone            = participant.sml.example.org.
+# peppol.cli.network.mine.sml.management.url  = https://sml.example.org/edelivery-sml
+# peppol.cli.network.mine.directory.url       = https://directory.example.org
 ```
 
 `~/.config/peppol-cli/credentials.properties` — secrets only, mode `0600`:
