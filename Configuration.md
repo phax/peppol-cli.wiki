@@ -1,0 +1,232 @@
+# Configuration
+
+Status: **proposed**. The format question is an open decision — see [Open Questions](Open-Questions) #2 — but the
+*resolution mechanism* below is a concrete plan built on `ph-config`, which has been checked against its source.
+
+## Requirements
+
+1. Zero configuration for read-only use: `peppol smp lookup` must work on a fresh install with nothing but
+   `--network`.
+2. Named profiles, so an operator can keep test and production, or several customers, side by side.
+3. A documented precedence chain, with a way to ask the tool which value won and where it came from.
+4. Secrets separable from the rest, so the non-secret part can be committed to a repository.
+5. Environment variable overrides for every setting, for CI use.
+
+## Does `ph-config` suffice?
+
+Mostly yes — it is the right base and should be reused rather than replaced. The following is verified against
+`ph-commons/ph-config`.
+
+**What `ph-config` already provides:**
+
+| Capability | Detail (verified) |
+|-----------|-------------------|
+| Layered sources with numeric priorities | `EConfigSourceType`: `SYSTEM_PROPERTY` = 400, `ENVIRONMENT_VARIABLE` = 300, `RESOURCE` = 200, `APPLICATION` = 100. |
+| Automatic environment variable mapping | `EnvVarHelper.getUnifiedSysEnvName` upper-cases the key and replaces every character that is not valid in an environment variable name with `_`. So `peppol.cli.network` is overridable as `PEPPOL_CLI_NETWORK` with no extra code. |
+| Explicit external config file | The `config.file` system property, added as a `FileSystemResource` at priority 200 (overridable via `config.file.priority`). Also `config.resource` / `config.resources` for classpath and `config.url` for a remote resource. |
+| Built-in file name conventions | `private-application.properties` at priority 190, `application.properties` at 180, `reference.properties` at 1 — the last being the natural home for our shipped defaults. |
+| Pluggable file formats | `ConfigurationSourceResourceTypeRegistry` resolves by file extension; `.properties` is built in, and `.json` is added by the `ph-config-json` module via an SPI registrar. |
+| Key prefix views | `ConfigSubset` exposes a prefixed subset of keys as an `IConfig` — exactly what profile handling needs. |
+| Renamed/deprecated keys | `ConfigWithFallback` plus `IConfigKeyOutdatedNotifier` handle a key being renamed while still honouring the old name with a warning. |
+
+**What `ph-config` does not provide, and the CLI must add:**
+
+| Gap | Plan |
+|-----|------|
+| Per-user config file discovery | `ph-config` looks at the classpath, the working directory and whatever `config.file` points at. It has no notion of XDG or `%APPDATA%`. The CLI resolves the path itself (rules below) and feeds the result in. |
+| `--config <file>` as a command line option | Must be turned into the `config.file` system property, or into an explicitly constructed source. |
+| Secret separation and permission checks | No concept of a "secret" source, no file-permission warning, no redaction in diagnostics. All CLI responsibilities. |
+| Provenance reporting for `config show` | Values carry a priority, but presenting "this value came from this file" is our own output code. `> TODO(verify): how much provenance ConfiguredValue / IConfigurationSource expose, to see how much of config show comes for free` |
+| Typed profile structures | It is a flat key/value store, so profiles are expressed as a key naming convention, not as nested objects. |
+
+**Implementation gotcha worth recording now:** `ConfigFactory` holds its default instance in a
+`private static final` field initialised at class load, and it reads `config.file` from system properties at that
+moment. So `--config` has to be translated into the system property *before* anything touches `ConfigFactory`, or
+the CLI has to build its own `MultiConfigurationValueProvider` instead of using the default one. The second option
+is cleaner for a CLI and is the recommendation.
+
+## Resolution chain
+
+Highest priority first, mapping onto `ph-config` priorities:
+
+| # | Source | Priority | Notes |
+|---|--------|---------|-------|
+| 1 | Command line option | n/a | Handled by picocli, applied on top of the resolved config. |
+| 2 | System property | 400 | `-Dpeppol.cli.network=prod`. |
+| 3 | Environment variable | 300 | `PEPPOL_CLI_NETWORK=prod`, mapped automatically. |
+| 4 | File from `--config <file>` | 250 | Explicit file wins over discovered ones. |
+| 5 | Per-user secret file | 220 | Restrictive permissions; see below. |
+| 6 | Per-user config file | 210 | The discovered location. |
+| 7 | Project-local config file | 205 | `./.peppol-cli.properties` in the working directory, for repository-committed settings. `> TODO(decide): is a project-local file wanted, or is it a footgun in shared checkouts?` |
+| 8 | Shipped defaults | 1 | `reference.properties` inside the JAR — network profile definitions and the like. |
+
+`peppol config show` prints every effective key, its value and its source, with secrets masked.
+
+## File location
+
+Discovery order per platform, first existing file wins (and `peppol config init` creates the first entry):
+
+| Platform | Config | Secrets |
+|----------|--------|---------|
+| Linux / BSD | `$XDG_CONFIG_HOME/peppol-cli/config.properties`, falling back to `~/.config/peppol-cli/config.properties` | same directory, `credentials.properties`, mode `0600` |
+| macOS | `~/.config/peppol-cli/config.properties` | `~/.config/peppol-cli/credentials.properties` |
+| Windows | `%APPDATA%\peppol-cli\config.properties` | `%APPDATA%\peppol-cli\credentials.properties` |
+
+Cache directory: `$XDG_CACHE_HOME/peppol-cli` or `~/.cache/peppol-cli` on Linux, `~/Library/Caches/peppol-cli`
+on macOS, `%LOCALAPPDATA%\peppol-cli\cache` on Windows — overridable with `peppol.cli.cache.dir`.
+
+`> TODO(decide): macOS convention. Apple's own location is ~/Library/Application Support, but developer tools on macOS overwhelmingly use ~/.config. The table proposes ~/.config for consistency with Linux; confirm.`
+
+## Format
+
+Two candidates, both already supported by `ph-config`, so neither adds a new dependency of its own:
+
+| Format | For | Against |
+|--------|-----|---------|
+| **`.properties`** (proposed) | Built into `ph-config` with no extra module; supports comments, which a hand-edited file needs; the ecosystem's existing convention; trivially diffable. | Flat, so nesting is expressed through dotted key names; no typed lists. |
+| `.json` (via `ph-config-json`) | Real nesting and types. | **No comments** — which rules it out for a file we want users to read and edit. |
+
+TOML and YAML are not supported by `ph-config` and would mean writing a new
+`IConfigurationSourceResourceTypeRegistrarSPI` plus taking on a parser dependency. That cost is not justified by
+the benefit here.
+
+**Proposal: `.properties`, with dotted keys.** Recorded as [Open Questions](Open-Questions) #2 until confirmed.
+
+## Contents
+
+Profiles are key prefixes, read through `ConfigSubset`. `peppol.cli.profile` selects the active one, `--profile`
+overrides it, and the two built-in profiles `test` and `prod` come from the shipped `reference.properties` so
+that the common case needs no user configuration at all.
+
+| Group | Keys (proposed) |
+|-------|-----------------|
+| Active selection | `peppol.cli.profile`, `peppol.cli.network` |
+| Network profile | `peppol.cli.network.<net>.sml.zone`, `.sml.management.url`, `.directory.url`, `.truststore.path`, `.truststore.password` |
+| Own key material | `peppol.cli.keystore.path`, `.type`, `.password`, `.key.alias`, `.key.password` — used for SML/SMP write operations and TLS client authentication |
+| Truststore override | `peppol.cli.truststore.path`, `.type`, `.password` |
+| SMP write | `peppol.cli.smp.url`, `.auth.type`, `.username`, `.password` |
+| Phorm | `peppol.cli.phorm.url`, `peppol.cli.phorm.token` |
+| Directory | `peppol.cli.directory.url` (defaults from the network profile) |
+| Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
+| HTTP | `peppol.cli.http.connect.timeout`, `.read.timeout`, `.retries` |
+| Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
+| Output | `peppol.cli.output.format`, `peppol.cli.output.color` |
+
+Notes grounded in verified source:
+
+- The Phorm keys mirror the existing precedent in `phoss-ap`, which uses `verification.phorm.url` and
+  `verification.phorm.token` for the same two values — worth staying consistent with in spirit.
+- Phorm authenticates with a shared secret sent in the **`X-Token`** HTTP header, so `peppol.cli.phorm.token`
+  is a plain secret and belongs in the credentials file.
+- `> TODO(verify): the actual SML DNS zone names and SML management endpoint URLs for the test and production networks. Do not fill these in from memory — take them from peppol-commons' SML configuration enum, and consider reading them from that library at runtime instead of duplicating them in shipped defaults.`
+- `> TODO(verify): whether the Peppol Directory URLs should likewise be taken from a peppol-commons constant rather than hard-coded here.`
+- `> TODO(decide): which authentication schemes the SMP write commands must support. Different SMP implementations differ here, and it drives the .auth.type key.`
+
+## Secrets
+
+Rules, all of them deliberate:
+
+1. **Two files.** Non-secret settings in `config.properties`, secrets in `credentials.properties`. The first can
+   be committed or shared; the second must not be.
+2. **Environment variables override everything**, and are the recommended way to supply secrets in CI — nothing
+   needs to be written to disk. `PEPPOL_CLI_PHORM_TOKEN` and `PEPPOL_CLI_KEYSTORE_PASSWORD` come for free from
+   `ph-config`'s env var mapping.
+3. **Permission check.** On a POSIX platform, if the secrets file is group- or world-readable, the tool prints a
+   warning naming the file and the `chmod 600` fix. `peppol config init` creates it with `0600`.
+   `> TODO(decide): warn only, or refuse to read a world-readable secrets file?`
+4. **No plaintext secrets in any example, ever.** Documentation uses either an environment variable reference or
+   an obvious placeholder. No example in this wiki contains a usable password.
+5. **Redaction.** `--verbose`, `--debug` and `config show` mask every value whose key matches a
+   password/token/secret pattern, and `--debug` must not print the `X-Token` or `Authorization` headers.
+6. **No keyring integration** in the first version. `> TODO(decide): is macOS Keychain / libsecret / Windows Credential Manager support wanted later?`
+7. Passwords are never accepted as command line arguments — they are visible in the process list. Environment
+   variable, config file, or an interactive prompt on a TTY.
+
+## Example configuration
+
+`~/.config/peppol-cli/config.properties` — non-secret, safe to commit:
+
+```properties
+# ---------------------------------------------------------------------------
+# peppol-cli configuration
+# Every key below can be overridden by an environment variable: upper-case the
+# key and replace every non-alphanumeric character with an underscore, e.g.
+#   peppol.cli.network  ->  PEPPOL_CLI_NETWORK
+# Precedence (highest first): command line option, system property,
+# environment variable, --config file, credentials file, this file,
+# shipped defaults.
+# ---------------------------------------------------------------------------
+
+# Which network to use when --network is not given: test or prod
+peppol.cli.network = test
+
+# Default output format for every command: text or json
+peppol.cli.output.format = text
+
+# --- Own key material -------------------------------------------------------
+# Required only for SML/SMP write operations and TLS client authentication.
+# The password belongs in credentials.properties, NOT here.
+peppol.cli.keystore.path = /home/me/peppol/ap-keystore.p12
+peppol.cli.keystore.type = PKCS12
+peppol.cli.keystore.key.alias = my-ap-key
+
+# --- SMP management ---------------------------------------------------------
+# The SMP whose REST API the "peppol smp create/update/delete" commands target.
+peppol.cli.smp.url = https://smp.example.org
+peppol.cli.smp.auth.type = basic
+peppol.cli.smp.username = smp-admin
+# password -> credentials.properties
+
+# --- Phorm validation service ----------------------------------------------
+# Documents sent here leave your machine. Point this at an instance you trust.
+# Authentication is a shared secret sent in the X-Token header.
+peppol.cli.phorm.url = https://phorm.example.org
+# token -> credentials.properties
+
+# --- Caching ----------------------------------------------------------------
+peppol.cli.cache.enabled = true
+# peppol.cli.cache.dir = /home/me/.cache/peppol-cli
+
+# --- HTTP -------------------------------------------------------------------
+peppol.cli.http.connect.timeout = 10s
+peppol.cli.http.read.timeout = 30s
+peppol.cli.http.retries = 2
+
+# --- Proxy ------------------------------------------------------------------
+# peppol.cli.proxy.host = proxy.example.org
+# peppol.cli.proxy.port = 3128
+# peppol.cli.proxy.nonproxyhosts = localhost,127.0.0.1,*.internal.example.org
+
+# --- Network profile overrides ---------------------------------------------
+# Only needed to deviate from the shipped defaults, e.g. for a private test
+# environment. TODO(verify) the real zone and endpoint values before use.
+# peppol.cli.network.test.sml.zone            = <TODO(verify)>
+# peppol.cli.network.test.sml.management.url  = <TODO(verify)>
+# peppol.cli.network.test.directory.url       = <TODO(verify)>
+```
+
+`~/.config/peppol-cli/credentials.properties` — secrets only, mode `0600`:
+
+```properties
+# ---------------------------------------------------------------------------
+# Secrets. chmod 600 this file. Do not commit it.
+# In CI, set the equivalent environment variables instead and do not ship this
+# file at all:
+#   PEPPOL_CLI_KEYSTORE_PASSWORD, PEPPOL_CLI_SMP_PASSWORD, PEPPOL_CLI_PHORM_TOKEN
+# ---------------------------------------------------------------------------
+
+peppol.cli.keystore.password = <your keystore password>
+peppol.cli.keystore.key.password = <your key password>
+peppol.cli.smp.password = <your SMP API password>
+peppol.cli.phorm.token = <your Phorm X-Token value>
+```
+
+## Related commands
+
+| Command | Purpose |
+|---------|---------|
+| `peppol config init` | Interactively create the config and credentials files with correct permissions. |
+| `peppol config show` | Print every effective setting with its source; secrets masked. |
+| `peppol config get <key>` / `set <key> <value>` | Read or write a single key without an editor. |
+| `peppol config path` | Print the resolved file locations, useful when discovery picked an unexpected file. |
+| `peppol config validate` | Check the config for unknown keys, unreadable keystores and bad permissions. |

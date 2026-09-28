@@ -1,0 +1,186 @@
+# CLI Conventions
+
+Conventions are binding for every command, so that a user who has learned one area can guess the next one.
+Status of this page: **proposed** — nothing here is implemented yet.
+
+## Command structure
+
+```
+peppol <area> <action> [options] [arguments]
+```
+
+Exactly two levels before the arguments. No deeper nesting; if an area grows too large, it becomes its own area.
+
+| Area | Purpose | Examples |
+|------|---------|----------|
+| `id` | Identifier validation and inspection | `peppol id validate`, `peppol id inspect` |
+| `dns` | Hash calculation and the DNS resolution chain | `peppol dns hash`, `peppol dns resolve` |
+| `sml` | SML queries and registrations | `peppol sml query`, `peppol sml register-smp` |
+| `smp` | SMP read and write | `peppol smp lookup`, `peppol smp can-receive` |
+| `dir` | Peppol Directory | `peppol dir search`, `peppol dir businesscard` |
+| `cert` | Certificates and PKI | `peppol cert verify`, `peppol cert info` |
+| `endpoint` | Transport-level diagnostics | `peppol endpoint tls`, `peppol endpoint http` |
+| `codelist` | Code list browsing and diffing | `peppol codelist search`, `peppol codelist diff` |
+| `validate` | Document validation via Phorm | `peppol validate file` |
+| `mls` | Message Level Status handling | `peppol mls parse` |
+| `bulk` | Run a lookup over many participants | `peppol bulk lookup` |
+
+Supporting commands: `peppol help [area [action]]`, `peppol version`, `peppol completion <shell>`, `peppol config show`.
+
+## Global options
+
+Valid on every command; area-specific options never reuse these names for a different meaning.
+
+| Option | Values | Default | Meaning |
+|--------|--------|---------|---------|
+| `--network` | `test`, `prod` | `> TODO(decide): no default and require the flag, or default to prod` | Selects the network profile (SML zone, Directory URL, trust anchors). |
+| `--config <file>` | path | see [Configuration](Configuration) | Use this config file instead of the discovered one. |
+| `--output` | `text`, `json` | `text` | Output format. `text` is for humans, `json` is the machine contract. |
+| `--verbose`, `-v` | repeatable | off | `-v` adds progress detail, `-vv` adds wire-level detail. Always on stderr. |
+| `--quiet`, `-q` | flag | off | Suppress everything but the result and errors. |
+| `--no-cache` | flag | off | Bypass the local code list / metadata cache for this run. |
+| `--timeout <duration>` | e.g. `10s` | `> TODO(decide)` | Connect and read timeout for network calls. |
+| `--no-color` | flag | auto | Disable ANSI colour. Colour is off automatically when stdout is not a TTY. |
+| `--profile <name>` | name | `default` | Selects a named profile from the config file (see [Configuration](Configuration)). |
+| `--query <expr>` | expression | none | Extract part of the JSON result, so simple cases need no `jq`. `> TODO(decide): adopt JMESPath (as the AWS CLI does) or a simpler dotted path?` |
+| `--retries <n>` | integer | `> TODO(decide)` | Retry attempts for retryable network failures, with exponential backoff. `0` disables. |
+| `--debug` | flag | off | Full wire-level diagnostics on stderr, with credentials redacted. |
+
+Every option also has an environment-variable form; see [Configuration](Configuration).
+
+## Streams
+
+- **stdout** carries the result, and nothing else. In `--output json` stdout is a single valid JSON document.
+- **stderr** carries progress, warnings, log output and error messages, in every output mode.
+
+This split is what makes `peppol ... --output json | jq` safe.
+
+## Exit codes
+
+Distinct codes so a CI job can branch on the *kind* of failure without parsing output.
+`0`, `1` and `2` are fixed by the picocli defaults (`CommandLine.ExitCode.OK = 0`, `SOFTWARE = 1`, `USAGE = 2`,
+verified in picocli 4.7.7 sources), the rest are ours.
+
+| Code | Name | Meaning |
+|------|------|---------|
+| 0 | OK | The command succeeded. For a check command, the check passed. |
+| 1 | SOFTWARE | Unexpected internal error / unhandled exception. A bug report is appropriate. |
+| 2 | USAGE | Command line usage error: unknown command or option, missing or malformed argument. |
+| 3 | NOT_FOUND | The lookup was technically successful but the object does not exist (no SML record, no service group, no matching endpoint). |
+| 4 | CHECK_FAILED | The subject was found but is not valid: invalid identifier, failed document validation, bad SMP signature, expired or untrusted certificate. |
+| 5 | NETWORK | Transport-level failure: DNS failure, connection refused, TLS handshake failure, timeout, HTTP 5xx. |
+| 6 | CONFIG | Configuration error: config file missing/unparseable, required profile or credential absent, keystore not loadable. |
+| 7 | AUTH | Authentication or authorisation rejected by the remote service (HTTP 401/403 from an SMP or Phorm). |
+
+Rules:
+- "Not found" (3) and "found but invalid" (4) are deliberately different. `peppol smp can-receive` returning 3
+  means *this participant is not registered*; returning 4 means *registered, but cannot receive what you asked for*.
+- A command that only reports information (`peppol id inspect`, `peppol codelist search`) returns 0 whenever it
+  produced its report, even if the report contains warnings.
+- `> TODO(decide): should a deprecation warning (e.g. a deprecated participant scheme) be exit 0 with a warning, or its own exit code?`
+
+## JSON output is a stable contract
+
+`--output json` is intended for CI pipelines, so it is treated as API surface:
+
+- Every JSON response is a single object with a stable envelope. Draft:
+  ```json
+  {
+    "schemaVersion": 1,
+    "command": "smp can-receive",
+    "network": "test",
+    "success": true,
+    "exitCode": 0,
+    "result": { },
+    "messages": [ { "level": "warn", "code": "SCHEME_DEPRECATED", "text": "..." } ]
+  }
+  ```
+- `result` is command-specific; the envelope is not.
+- Compatibility: fields are added, never removed or repurposed, within one `schemaVersion`. A breaking change
+  increments `schemaVersion` and is announced in the release notes.
+- Machine-readable `code` values in `messages` are part of the contract; the human `text` is not.
+- Numbers, booleans and `null` are used as such — no stringly-typed values.
+- Errors are still valid JSON: on failure `success` is `false` and `messages` explains why. A CI job never has to
+  parse a stack trace.
+- `> TODO(decide): publish a JSON Schema per command, or document the shapes in the wiki only?`
+
+## Option precedence
+
+One documented chain, the same for every setting, highest priority first:
+
+1. The command line option (`--network prod`)
+2. The environment variable (`PEPPOL_NETWORK=prod`)
+3. The selected profile in the config file
+4. The `default` profile in the config file
+5. The built-in default
+
+`peppol config show` prints the effective value of every setting **and where it came from**, which is the
+fastest way to end an argument about why a command hit the wrong network.
+
+## Pagination
+
+Result sets that can be large (Directory search, service group listings, bulk operations) follow one pattern:
+
+| Option | Meaning |
+|--------|---------|
+| `--max-items <n>` | Stop after this many result items. |
+| `--page-size <n>` | Items requested per underlying call. A tuning knob, not a result limit. |
+| `--all` | Follow all pages. Off by default, so an unbounded query cannot be issued by accident. |
+
+In `--output json` a truncated result is marked as such in the envelope, so a CI consumer can tell "10 results"
+from "the first 10 of many".
+
+## Long-running operations: wait
+
+SML registrations become visible through DNS only after propagation, which makes "register, then immediately
+look up" a classic failure. Rather than leaving users to write sleep loops, the tool offers explicit waiting,
+the way established CLIs expose waiters:
+
+```
+peppol dns wait <participant-id> --until resolvable --timeout 15m
+```
+
+It polls with backoff, reports progress on stderr, exits 0 as soon as the condition holds and exit code 5 on
+timeout. `> TODO(verify): the realistic DNS propagation characteristics after an SML operation, to pick sensible default timeouts`
+
+## Prior art
+
+Conventions deliberately borrowed from established CLIs — chiefly the AWS CLI, plus `git`, `kubectl` and `gh`:
+
+| Practice | Adopted as |
+|----------|-----------|
+| `<tool> <service> <operation>` two-level verbs | `peppol <area> <action>`. |
+| Named profiles in a config file | `--profile`, network profiles in [Configuration](Configuration). |
+| Config and credentials in *separate* files | Secrets live in their own file with restrictive permissions. |
+| Documented option precedence chain | The chain above, with `peppol config show` to explain the outcome. |
+| Consistent env var prefix | `PEPPOL_*` for every setting. |
+| `configure` subcommands | `peppol config init` / `set` / `get` / `show`. |
+| Machine-readable output as a first-class mode | `--output json` as a versioned contract, not a debug aid. |
+| Distinct, documented exit codes | The table above. |
+| `--dry-run` on mutating operations | Required for all SML/SMP write commands. |
+| Waiters for asynchronous state | `peppol dns wait`. |
+| Client-side result filtering | `--query`. |
+| Credential redaction in debug output | `--debug` never prints keystore passwords or `Authorization` headers. |
+
+And the lessons learned from their rough edges, stated as rules:
+
+- **No pager by default.** The AWS CLI v2 sends output to a pager unless told otherwise, which breaks casual
+  piping and surprises people in scripts. `peppol` never invokes a pager; the user pipes to one if they want it.
+- **No interactive prompting unless asked.** A missing required argument is a usage error (exit 2) with a clear
+  message, not an interactive question — otherwise an unattended job hangs. `peppol config init` is the one
+  deliberately interactive command. `> TODO(decide): offer an opt-in --interactive mode for exploratory use?`
+- **Colour and progress only for a TTY.** Detected automatically, overridable with `--no-color`, and never
+  present in `--output json`.
+- **One canonical name per option.** No aliases that drift apart; `--help` shows exactly one spelling.
+- **Errors say what to do next.** "No SML record found for 0088:... on the test network — is the participant
+  registered on prod instead?" beats a bare stack trace, and the remediation hint belongs on stderr.
+
+## Shell completion
+
+`peppol completion bash|zsh|fish` prints a completion script to stdout, to be sourced or installed by the user.
+
+- picocli ships completion-script generation via `picocli-codegen`
+  (`> TODO(verify): confirm which shells picocli 4.7.7 can generate for — bash and zsh are covered; check whether fish needs a hand-written script`).
+- Completion must cover areas, actions and option names. Completing *values* (participant identifiers from the
+  cache, code list entries, profile names from the config) is desirable for `codelist` and `--network`.
+- The distribution archive ships the generated scripts so that packagers can place them in the right directory.
