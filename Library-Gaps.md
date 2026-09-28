@@ -18,17 +18,9 @@ the same code hidden inside `peppol-cli` helps nobody else.
 
 ## Non-blocking findings worth fixing anyway
 
-These came out of the research and are not `peppol-cli` requirements, but they will mislead whoever implements it.
+Not `peppol-cli` requirements, but they will mislead whoever implements it.
 
-1. **`peppol-commons` README is out of date.** The usage examples around lines 270–290 use
-   `PeppolURLProvider.INSTANCE` and `ESML.DIGIT_TEST`; neither exists in 13.0.1-SNAPSHOT. The current equivalents
-   are `PeppolNaptrURLProvider.INSTANCE` and `ESML.PEPPOL_TEST` / `ESML.PEPPOL_PRODUCTION`. `ESML`'s own class
-   Javadoc still lists the removed `DIGIT_PRODUCTION` / `DIGIT_TEST` constants.
-2. **The MD5 misconception.** The participant hash is **SHA-256 + Base32 with padding stripped**
-   (`AbstractBDXLURLProvider`); the MD5-based `PeppolURLProvider` was removed. Stale documentation saying MD5 is
-   an easy way for an implementer — or an AI assistant — to get this wrong, and it is worth correcting at the
-   source.
-3. **Phorm: `GET /api/get/vesids` is effectively unauthenticated.** In `ApiGetAllVESIDs.java` the token check is
+1. **Phorm: `GET /api/get/vesids` is effectively unauthenticated.** In `ApiGetAllVESIDs.java` the token check sits
    behind a disabled guard:
    ```java
    if (false)
@@ -37,10 +29,23 @@ These came out of the research and are not `peppol-cli` requirements, but they w
    ```
    Every other API endpoint enforces `X-Token`. This may well be deliberate — it makes the endpoint usable as a
    connectivity probe, which `peppol-cli` would benefit from — but a dead `if (false)` does not say whether it is
-   intended. Worth either removing or replacing with a comment explaining the intent. Flagging it because it is a
+   intended. Worth either removing or replacing with a comment stating the intent. Flagged because it is a
    security-relevant asymmetry, not because the CLI needs it changed.
-4. **Generated sources.** `peppol-id-datatypes`, `peppol-smp-datatypes`, `peppol-sbdh` and `peppol-sml-client`
-   need `mvn generate-sources` before IDE use. A CONTRIBUTING note would save a new contributor an hour.
+
+### Resolved
+
+* ~~`peppol-commons` README out of date~~ — fixed. The usage examples no longer reference `PeppolURLProvider` or
+  `ESML.DIGIT_*`, and `ESML`'s class Javadoc no longer lists the removed constants. The remaining mentions in the
+  README are changelog history, which is correct.
+* ~~The MD5 misconception~~ — no longer present in the documentation. For the record, and because it is the single
+  easiest thing to get wrong here: the participant hash is **SHA-256, Base32-encoded, trailing `=` stripped**
+  (`AbstractBDXLURLProvider`; SML 1.3.0 §3.1.1; POLICY 7 of PFUOI 4.4.0). The authoritative test vector is
+  `0010:5798000000001` → `XUKHFQABQZIKI3YKVR2FHR4SNFA3PF5VPQ6K4TONV3LMVSY5ARVQ`.
+* ~~Generated sources are a trap for a new contributor~~ — documented. `peppol-commons/CONTRIBUTING.md` now
+  explains that six modules carry no checked-in Java for their data types (`peppol-id-datatypes`,
+  `peppol-codelist-datatypes`, `peppol-smp-datatypes`, `peppol-sbdh`, `peppol-directory-businesscard` and
+  `peppol-sml-client`), why a fresh clone therefore shows hundreds of unresolved symbols in an IDE, and that
+  `mvn generate-sources` fixes it.
 
 ## How these gaps affect planning
 
