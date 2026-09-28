@@ -90,7 +90,7 @@ type / customization ID **auto-detection** is done locally, so the user does not
 - **No reusable Phorm client library exists** — verified. `com.helger:phorm` is the server WAR; the only existing
   caller is `phoss-ap`'s `PhormDocumentVerifier`, which is coupled to `phoss-ap` and not reusable as-is. So this
   decision carries a cost: either a private client in `peppol-cli`, or extracting a shared `phorm-client`. See
-  [Library Gaps](Library-Gaps) #3.
+  [Library Gaps](Library-Gaps) #2.
 - Local document type detection is available through the `ddd` library
   (`DocumentDetailsDeterminator.findDocumentDetails`), so auto-detection does not require a server round trip.
 

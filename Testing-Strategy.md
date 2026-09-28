@@ -88,14 +88,16 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   four different exit codes and are the single most likely place to get the mapping wrong.
 - **DNS.** A stub resolver returning prepared NAPTR results, plus the failure shapes: NXDOMAIN, a NAPTR record
   with no usable service, a timeout, and a malformed record.
-- **Directory.** Stub the search endpoint with recorded result lists, validated against the shipped
-  `directory-search-result-list-v1.xsd` and unmarshalled with `PDResultListMarshaller`. Paging assertions should be
+- **Directory.** The protocol layer belongs to `phoss-directory-searchclient`, so these tests cover the CLI's use of
+  it, not the HTTP itself: inject a stub `HttpClientSettings` (the `PDSearchClient (URI, HttpClientSettings)`
+  constructor exists for exactly this) or stub the endpoint, serving recorded result lists validated against the
+  shipped `directory-search-result-list-v1.xsd`. Paging assertions should be
   driven by the response's own metadata: given `total-result-count` = 347 with `result-page-count` = 20, `--all`
   must make the expected number of requests and stop, and the reported summary must say 347. A fixture with
   `total-result-count` above 1000 must produce an explicit "truncated by the server" statement rather than a silent
   stop. Also assert `deleted` entities are filtered or flagged, never presented as live. Required failure cases: an
   empty query (HTTP 400 → exit 2), paging past the 1000-result cap (HTTP 400), and **HTTP 429 with
-  `Retry-After: 2`** — the last must prove the client backs off and honours the header rather than retrying
+  `Retry-After: 2`** — the client surfaces this as `PDSearchRateLimitException` with `getRetryAfterSeconds ()`, so the test must prove the CLI backs off on that value rather than retrying
   immediately, because a bulk run that ignores it will get the user rate-limited in production.
 - **Certificates.** A small, committed test PKI — self-signed root, intermediate, leaf — so chain validation,
   expiry and revocation handling can be tested deterministically. Includes an already-expired leaf and a
