@@ -88,7 +88,7 @@ Main class following the ecosystem's convention (`com.helger.kaltblut.cli.Kaltbl
 | Fat JAR | The single-file fallback that works everywhere | `maven-shade-plugin` with a `mainClass`, as in `kaltblut-cli` and `norma-cli`. Watch for SPI/`META-INF/services` merging — peppol-commons uses SPIs for identifier validators and transport profiles, so the shade plugin needs `ServicesResourceTransformer`, or those registrations are silently lost. `> TODO(verify): confirm that transformer is configured; this is a classic and quiet shading bug.` |
 | Distribution archive | `.tar.gz` and `.zip` with `bin/peppol`, `bin/peppol.cmd`, `lib/`, completion scripts, LICENSE and README | `maven-assembly-plugin`. Launcher resolves `JAVA_HOME`, checks the Java version and prints a clear message if it is below 25. |
 | `jlink` image | Self-contained archive with a bundled runtime | Removes the Java 25 prerequisite at the cost of size and per-platform builds. `> TODO(decide): worth it, or is "install a JRE" acceptable?` |
-| Container image | For CI use without a Java toolchain | Small, runs the fat JAR. `> TODO(decide): in scope?` |
+| Container image | For CI use and for anyone without a Java runtime | **In scope** — see the Docker section below. Multi-stage build, JRE-only runtime stage, multi-arch. |
 | Native image | | Deliberately deferred — [Open Questions](Open-Questions) #1. |
 
 ## Distribution channels
@@ -100,11 +100,58 @@ channel points at it.
 |---------|--------|-------|
 | GitHub Releases | low | The source of truth every other channel consumes. Attach archives plus a `SHA256SUMS` file. |
 | Maven Central | low | The fat JAR, consistent with the other projects. |
+| **Docker** | low | Docker Hub under `phelger/`, matching `phelger/phoss-ap`. Arguably the single easiest way for a CI pipeline to use the tool, since it needs no Java runtime on the agent. See below. |
 | **Homebrew (own tap)** | low–medium | The realistic first step. See below. |
 | SDKMAN! | medium | Purpose-built for JVM CLI tools and a natural fit for this audience. `> TODO(verify): SDKMAN's current vendor onboarding requirements.` |
 | Scoop / WinGet | medium | Depends on the Windows support decision, [Open Questions](Open-Questions) #8. |
 | Homebrew core | high | Only worth attempting once the tool is established. See below. |
 | Linux distro packages | high | Best left to distro maintainers; provide a clean tarball and they can. |
+
+### Docker
+
+A container is a first-class channel here, not an afterthought: a CI agent can use the tool with no Java runtime
+installed, which removes the Java 25 prerequisite entirely for the audience most likely to script against it.
+
+**Image:** `phelger/peppol-cli` on Docker Hub, following the existing `phelger/phoss-ap` convention.
+`> TODO(decide): also publish to GHCR (ghcr.io/phax/peppol-cli)? It costs one more push step and some users prefer it.`
+
+**Build**, matching the ecosystem's existing Dockerfiles (`phorm`, `phase4-peppol-standalone`): multi-stage, with
+the Apache 2.0 licence header comment at the top. The runtime stage needs only a JRE — `phorm` already builds on a
+JRE 25 base image, so current bases are available. A JRE-only or `jlink`-trimmed runtime stage keeps the image
+small; `> TODO(decide): eclipse-temurin:25-alpine, a jlink-produced runtime, or a distroless base?`
+
+**Container-specific design points**, which differ from the server images in this ecosystem because this is a
+short-lived CLI:
+
+- **`ENTRYPOINT` is the executable, `CMD` is `--help`.** That makes `docker run --rm phelger/peppol-cli smp lookup …`
+  read as the command it is, and a bare `docker run` self-documents.
+- **Run as a non-root user.** The tool writes nothing except its cache, and that only when asked.
+- **Configuration by environment variable is the natural container idiom**, and it is free: `ph-config` already maps
+  `peppol.cli.network` to `PEPPOL_CLI_NETWORK`, so `docker run -e PEPPOL_CLI_NETWORK=prod …` works with no extra
+  code. Mounting a config directory read-only (`-v ~/.config/peppol-cli:/config:ro`) is the alternative for people
+  with many settings.
+- **Never bake key material into the image.** Keystores are mounted read-only at run time. This must be stated
+  explicitly in the documentation, because it is exactly the mistake people make.
+- **Do not allocate a TTY when piping.** `docker run -t` corrupts a piped stream, so `--output json | jq` requires
+  `docker run --rm` *without* `-t`. Colour and progress already switch off automatically when stdout is not a TTY,
+  so the default behaviour is correct — but the footgun is common enough to document with a worked example.
+- **Exit codes pass through `docker run` unchanged**, which is what makes the container usable in CI. Our range
+  (0–7, see [CLI Conventions](CLI-Conventions)) stays clear of Docker's own reserved 125–127, so a pipeline can
+  always tell a tool verdict from a container failure.
+- **Multi-arch `linux/amd64` and `linux/arm64`** via buildx. A pure-JVM image is architecture-agnostic in content,
+  so this is only about the base image.
+- **Tags:** `X.Y.Z`, `X.Y` and `latest`. Documentation should recommend pinning an exact version in CI and treat
+  `latest` as a convenience for interactive use only.
+- **Document a shell alias**, so people are not typing a long `docker run` line repeatedly:
+  ```sh
+  alias peppol='docker run --rm -e PEPPOL_CLI_NETWORK -v "$HOME/.config/peppol-cli:/config:ro" phelger/peppol-cli'
+  ```
+- **Image size is where a native image would pay off most** — a native binary in a minimal base would be a fraction
+  of a JVM image. That is a genuine argument for [Open Questions](Open-Questions) #1, and a reason to keep the
+  Dockerfile's runtime stage easy to swap.
+
+A packaging test should run the built image and assert a known command's output and exit code, exactly as for the
+fat JAR — see [Testing Strategy](Testing-Strategy).
 
 ### Homebrew plan
 
