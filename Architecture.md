@@ -43,6 +43,7 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 | CSV for bulk | `ph-commons` → `ph-csv` |
 | JSON output | `ph-commons` → `ph-json` |
 | Keystores, certificates, revocation | `ph-security`, and `ph-bc` where BouncyCastle is needed for CSR generation |
+| Mozilla NSS root list, for the TLS policy check | `com.helger:ph-nss` **1.0.0** — `MozillaNSSTrustStore`, a PKCS#12 trust store of the Mozilla NSS pre-loaded roots (currently NSS v2.90). Lets the TLS check use the list the Peppol Policy for Transport Security actually names, rather than the JDK default |
 | Collections, strings, everything else | `ph-commons` |
 
 Only add a dependency outside this set when nothing in it does the job. In particular: no second HTTP client, no
