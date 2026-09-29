@@ -108,7 +108,8 @@ that the common case needs no user configuration at all.
 | Phorm | `peppol.cli.phorm.url`, `peppol.cli.phorm.token` |
 | Directory | `peppol.cli.directory.url` (defaults from the network profile). Indexing additionally needs a client certificate — reuse `peppol.cli.keystore.*` rather than introducing a second keystore, unless a separate Directory certificate is genuinely required. `> TODO(verify): whether the Directory indexer accepts the same SMP certificate used for SML operations.` |
 | Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
-| HTTP | `peppol.cli.http.connect.timeout`, `.read.timeout`, `.retries` |
+| HTTP | `peppol.cli.http.connect.timeout` (default `10s`), `peppol.cli.http.read.timeout` (default `2m`), `peppol.cli.http.retries` |
+| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled` |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
 | Output | `peppol.cli.output.format`, `peppol.cli.output.color` |
 
@@ -183,8 +184,9 @@ Rules, all of them deliberate:
 # shipped defaults.
 # ---------------------------------------------------------------------------
 
-# Which network to use when --network is not given: test or prod
-peppol.cli.network = test
+# Which network to use when --network is not given: test or prod.
+# The built-in default is prod; set this to test to flip it for this machine.
+peppol.cli.network = prod
 
 # Default output format for every command: text or json
 peppol.cli.output.format = text
@@ -215,8 +217,18 @@ peppol.cli.cache.enabled = true
 # peppol.cli.cache.dir = /home/me/.cache/peppol-cli
 
 # --- HTTP -------------------------------------------------------------------
+# Time to establish a connection - a host that is down should fail fast
 peppol.cli.http.connect.timeout = 10s
-peppol.cli.http.read.timeout = 30s
+# Time to wait for a response once connected - generous, because a large
+# document validation or a slow SMP can legitimately take a while
+peppol.cli.http.read.timeout = 2m
+
+# --- DNS ---------------------------------------------------------------------
+# Overall budget for a DNS lookup. Note this is divided across the resolvers
+# that are tried, so each single resolver gets roughly half of it.
+peppol.cli.dns.timeout = 5s
+# Override the system resolvers, e.g. to query an authoritative server directly
+# peppol.cli.dns.servers = 8.8.8.8,1.1.1.1
 peppol.cli.http.retries = 2
 
 # --- Proxy ------------------------------------------------------------------

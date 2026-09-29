@@ -49,13 +49,15 @@ Valid on every command; area-specific options never reuse these names for a diff
 
 | Option | Values | Default | Meaning |
 |--------|--------|---------|---------|
-| `--network` | `test`, `prod` | `> TODO(decide): no default and require the flag, or default to prod` | Selects the network profile (SML zone, Directory URL, trust anchors). |
+| `--network` | `test`, `prod` | **`prod`** | Selects the network profile (SML zone, Directory URL, trust anchors). Production is the default because the overwhelming majority of use is looking up real participants; `--network test` is the deliberate act. |
 | `--config <file>` | path | see [Configuration](Configuration) | Use this config file instead of the discovered one. |
 | `--output` | `text`, `json` | `text` | Output format. `text` is for humans, `json` is the machine contract. |
 | `--verbose`, `-v` | repeatable | off | `-v` adds progress detail, `-vv` adds wire-level detail. Always on stderr. |
 | `--quiet`, `-q` | flag | off | Suppress everything but the result and errors. |
 | `--no-cache` | flag | off | Bypass the local code list / metadata cache for this run. |
-| `--timeout <duration>` | e.g. `10s` | `> TODO(decide)` | Connect and read timeout for network calls. |
+| `--connect-timeout <duration>` | e.g. `10s` | **`10s`** | How long to wait for a connection to be established. A host that is down should fail fast. |
+| `--read-timeout <duration>` | e.g. `2m` | **`2m`** | How long to wait for a response once connected. Generous on purpose: a Phorm validation of a large document, or a slow SMP, can legitimately take a while, and killing a request that would have succeeded is worse than waiting. |
+| `--dns-timeout <duration>` | e.g. `5s` | **`5s`** | Overall budget for a DNS lookup, separate from the HTTP timeouts because DNS is a different transport with much lower expected latency. The default matches the library default (`DNSConfig.DEFAULT_RESOLVER_TIMEOUT`, itself taken from dnsjava's `ExtendedResolver.DEFAULT_TIMEOUT`), so the tool does not silently behave differently from everything else in the ecosystem. Applies to the discovery step of **every** command that resolves a participant, not just `peppol dns …`. |
 | `--no-color` | flag | auto | Disable ANSI colour. Colour is off automatically when stdout is not a TTY. |
 | `--profile <name>` | name | `default` | Selects a named profile from the config file (see [Configuration](Configuration)). |
 | `--query <expr>` | expression | none | Extract part of the JSON result, so simple cases need no `jq`. `> TODO(decide): adopt JMESPath (as the AWS CLI does) or a simpler dotted path?` |
@@ -163,6 +165,33 @@ Rules, which exist because the underlying data is messier than it first appears:
 `> TODO(decide): should aliases also cover process identifiers and participant schemes? Process IDs are similarly long, and the same uniqueness question applies.`
 `> TODO(decide): is a curated, CLI-maintained alias table (stable by construction, e.g. "bis3-invoice") preferable to deriving aliases from display names (free, but unstable and ambiguous)? A small curated set for the handful of document types people actually type, falling back to derived names, may be the best of both.`
 
+### One subtlety about `--dns-timeout`
+
+The value is an **overall** budget across resolvers, not a per-resolver one. `ph-dns` divides it by
+`ResolverHelper.SINGLE_RESOLVER_TIMEOUT_DIVISOR` (currently 2) to derive each individual resolver's timeout,
+because dnsjava requires the `ExtendedResolver`'s overall timeout to exceed that of the resolvers it contains —
+if they were equal, the overall budget would already be exhausted when the first resolver timed out and no second
+resolver would ever be tried.
+
+So `--dns-timeout 5s` gives each resolver roughly 2.5s. Worth stating in `--help`, because otherwise "I set 5
+seconds and it gave up after two and a half" is a reasonable thing to be confused by. Under `--verbose` the
+resolution step should report which resolvers were tried and how long each took, which makes the behaviour visible
+rather than something to be inferred.
+
+### The `prod` default and write safety
+
+With `--network` defaulting to production, the entire safety burden for state-changing commands sits on the write
+rails rather than on the network selector. That makes them non-negotiable:
+
+- Every SML and `phoss-smp` write command requires an explicit confirmation or `--yes`, and supports `--dry-run`.
+- A destructive command prints what it is about to affect **before** asking — for `sml smp delete` that means the
+  blast radius, since deleting an SMP registration detaches every participant under it.
+- The resolved network is named in the confirmation prompt and in the output of every write command, so "I thought
+  I was on test" is caught before the call, not after.
+
+Read commands need none of this, which is the other half of the reason the default is safe to set: a lookup against
+production is harmless, and it is what the user almost always meant.
+
 ## Option precedence
 
 One documented chain, the same for every setting, highest priority first:
@@ -200,7 +229,13 @@ peppol dns wait <participant-id> --until resolvable --timeout 15m
 ```
 
 It polls with backoff, reports progress on stderr, exits 0 as soon as the condition holds and exit code 5 on
-timeout. `> TODO(verify): the realistic DNS propagation characteristics after an SML operation, to pick sensible default timeouts`
+timeout.
+
+Note `--timeout` here is the waiter's **total wait budget**, which is a different thing from the global
+`--connect-timeout` and `--read-timeout` that bound a single HTTP or DNS request. It is local to the waiting
+commands, so the global options keep one meaning each.
+`> TODO(verify): the realistic DNS propagation characteristics after an SML operation, to pick a sensible default wait budget`
+`> TODO(decide): name it --max-wait instead, to remove any chance of confusing it with the request timeouts?`
 
 ## Prior art
 

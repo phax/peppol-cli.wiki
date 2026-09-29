@@ -134,10 +134,12 @@ Remaining detail: `> TODO(decide): the area spelling — phoss-smp or phosssmp �
 
 These came out of drafting and need an owner:
 
-1. **Default network.** Should `--network` have a default at all? Defaulting to `prod` risks accidental
-   production writes; defaulting to `test` risks confusing read-only users; requiring it always is safest but
-   verbose. Possible compromise: required for write commands, defaulted for read commands.
-2. **Write command safety.** Is `--dry-run` the default for write commands, with `--commit` to execute?
+1. ~~**Default network.**~~ **Resolved: `--network` defaults to `prod`.** Almost all use is looking up real
+   participants, so production is what the user meant; `--network test` is the deliberate act. The consequence is
+   that write safety rests entirely on the write rails — confirmation, `--dry-run`, and naming the resolved network
+   in the prompt — rather than on the network selector. See [CLI Conventions](CLI-Conventions).
+2. **Write command safety.** Is `--dry-run` the default for write commands, with `--commit` to execute? This matters
+   more now that the network defaults to `prod`.
 3. **Command naming for the flagship check.** `peppol smp can-receive` reads well; is there a more conventional
    name for what operators actually call this check?
 4. **JSON Schema publication.** Publish a schema per command, or document the shapes in the wiki only?
