@@ -106,6 +106,10 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   empty query (HTTP 400 → exit 2), paging past the 1000-result cap (HTTP 400), and **HTTP 429 with
   `Retry-After: 2`** — the client surfaces this as `PDSearchRateLimitException` with `getRetryAfterSeconds ()`, so the test must prove the CLI backs off on that value rather than retrying
   immediately, because a bulk run that ignores it will get the user rate-limited in production.
+- **TLS policy checks.** The three checkable policies need fixtures: a self-signed server certificate (POLICY 2
+  violation), a certificate from an untrusted root (POLICY 1), and a server offering only TLS 1.0/1.1 (a grade-A
+  blocker). Each must be reported as the specific policy it breaks, not as a generic handshake failure — and the
+  output must not claim an SSL Labs grade, which the tool cannot compute.
 - **Certificates.** A small, committed test PKI — self-signed root, intermediate, leaf — so chain validation,
   expiry and revocation handling can be tested deterministically. Includes an already-expired leaf and a
   not-yet-valid leaf, generated at fixed dates rather than relative to "now".

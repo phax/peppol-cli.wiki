@@ -108,7 +108,17 @@ Rules:
   means *this participant is not registered*; returning 4 means *registered, but cannot receive what you asked for*.
 - A command that only reports information (`peppol id inspect`, `peppol codelist search`) returns 0 whenever it
   produced its report, even if the report contains warnings.
-- `> TODO(decide): should a deprecation warning (e.g. a deprecated participant scheme) be exit 0 with a warning, or its own exit code?`
+- **A warning never changes the exit code.** A warning is advice about something that is currently valid; a non-zero
+  exit means a check actually failed. Mixing the two makes every exit code ambiguous and trains people to ignore
+  failures. So:
+  - `peppol cert expiry` on a certificate expiring in three days → **exit 0** with a warning. It is still valid.
+  - The same certificate once expired → **exit 4**. The check has genuinely failed.
+  - A deprecated participant scheme or document type → **exit 0** with a warning, by the same rule.
+    `> TODO(decide): confirm this reading for deprecation specifically — it follows from the cert expiry decision, but deprecated identifiers are arguably a stronger signal than a looming expiry.`
+- Because warnings are invisible to `$?`, they must be visible elsewhere: every warning carries a stable machine
+  code in `messages[]` under `--output json`, so a pipeline that *wants* to act on one can. A future
+  `--fail-on-warn` would let a job opt into treating warnings as failures without changing the default meaning of
+  any exit code.
 
 ## JSON output is a stable contract
 
