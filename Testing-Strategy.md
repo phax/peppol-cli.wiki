@@ -95,7 +95,7 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   `> TODO(decide): is a live smoke test against a real Phorm instance wanted in T4, since phorm-client's own tests cover the protocol?`
 - **DNS.** A stub resolver returning prepared NAPTR results, plus the failure shapes: NXDOMAIN, a NAPTR record
   with no usable service, a timeout, and a malformed record.
-- **Directory.** The protocol layer belongs to `phoss-directory-searchclient`, so these tests cover the CLI's use of
+- **Directory.** The protocol layer belongs to `peppol-directory-searchclient`, so these tests cover the CLI's use of
   it, not the HTTP itself: inject a stub `HttpClientSettings` (the `PDSearchClient (URI, HttpClientSettings)`
   constructor exists for exactly this) or stub the endpoint, serving recorded result lists validated against the
   shipped `directory-search-result-list-v1.xsd`. Paging assertions should be

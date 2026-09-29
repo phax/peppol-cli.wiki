@@ -15,6 +15,7 @@ Status values: `proposed` · `accepted` · `deferred` · `rejected` · `supersed
 | [ADR-005](Decisions#adr-005-java-25-baseline) | Java 25 baseline | accepted |
 | [ADR-006](Decisions#adr-006-picocli-as-the-cli-framework) | picocli as the CLI framework | accepted |
 | [ADR-007](Decisions#adr-007-peppol-only-no-other-networks) | Peppol only, no other networks | accepted |
+| [ADR-008](Decisions#adr-008-apache-license-20) | Apache License 2.0 | accepted |
 
 ---
 
@@ -191,5 +192,30 @@ DBNAlliance discovery, no DBNAlliance or HR eDelivery commands, and no multi-net
   the libraries beneath it could serve them. They keep using the libraries directly.
 - This is a scope decision, not a technical limit. If a genuine demand appears it can be revisited — but it would
   need a new ADR and, realistically, a rethink of the command naming rather than a flag bolted on.
+
+**Status.** accepted
+
+---
+
+## ADR-008: Apache License 2.0
+
+**Context.** The project needs a licence before its first public release. It builds almost entirely on libraries
+from the same ecosystem — ph-commons, peppol-commons, peppol-directory-client, phorm-client — all of which are
+Apache 2.0, as is picocli. The repository was created with an Apache 2.0 `LICENSE` file already in place.
+
+**Decision.** `peppol-cli` is licensed under the **Apache License, Version 2.0**.
+
+**Consequences.**
+- No licence friction with any planned dependency, and no copyleft obligation passed on to users who script against
+  the tool or ship it inside a container image.
+- Permissive enough that a service provider can embed or repackage it, which suits a diagnostic tool that people
+  will want to run inside their own tooling.
+- Every source file carries the standard Apache 2.0 header, matching the rest of the ecosystem.
+- Homebrew accepts it, so the distribution path in [Architecture](Architecture) is unaffected.
+- The obligation this leaves: the **transitive** dependency set still needs a licence review before release. The
+  SOAP/JAX-WS stack behind `peppol-sml-client` and `dnsjava` are not phax projects and have not been checked. See
+  [Open Questions](Open-Questions) #7.
+- "Peppol" remains an OpenPeppol trademark, which the licence does not affect — see [Naming](Naming) and the
+  disclaimer in the page footer.
 
 **Status.** accepted

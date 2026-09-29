@@ -11,7 +11,7 @@ Status: **proposed**, except where an [ADR](Decisions) is referenced.
 | Build | Maven | Consistent with the rest of the ecosystem; parent `ph-parent-pom`. |
 | CLI framework | **picocli** | [ADR-006](Decisions#adr-006-picocli-as-the-cli-framework). Already used by `norma-cli`, `kaltblut-cli`, `ph-redact-cli`, the `en16931-*-cli` tools and `phoss-peppol-mcp` (4.7.7). |
 | Logging | SLF4J, with a runtime binding in the distribution only | Log output goes to stderr. Default level is quiet; `--verbose`/`--debug` raise it. |
-| Licence | Apache 2.0 proposed | [Open Questions](Open-Questions) #7. |
+| Licence | **Apache License 2.0** | [ADR-008](Decisions#adr-008-apache-license-20). Consistent with the rest of the ecosystem, and the licence every planned dependency already uses. |
 
 **Build note, verified:** several `peppol-commons` modules generate sources with JAXB/wsimport into
 `target/generated-sources/xjc` and need `mvn generate-sources` before IDE use. Worth stating in CONTRIBUTING so
@@ -30,9 +30,9 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 | SMP core, signature verification | `peppol-commons` → `smp-client-base`. It also carries the OASIS BDXR SMP 1.0/2.0 clients, which this project does not use — see [ADR-007](Decisions#adr-007-peppol-only-no-other-networks) |
 | SML management (SOAP 1.1, mTLS) | `peppol-commons` → `peppol-sml-client`. Note SML 1.3.0 §4.2.2/§4.3.2: every SML call needs a client certificate issued under the Peppol root CA, so this whole area is unusable without configured key material — which is why it sits in M3 and why `peppol config validate` should check the keystore loads before a write is attempted. |
 | Business cards | `peppol-commons` → `peppol-directory-businesscard` (data model v1/v2/v3) |
-| Directory indexing | `com.helger:phoss-directory-client` (`PDClient`) — mTLS, indexer interface |
-| Directory search | `com.helger:phoss-directory-searchclient` — `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException`. No `ph-config` or key store dependency, since the search API is public |
-| Directory search model | `com.helger:phoss-directory-searchapi` — `PDResultListMarshaller`, `EPDSearchAPIField`, `CPDSearchAPI`, and the JAXB types `ResultListType` / `MatchType` / `EntityType` in `com.helger.pd.searchapi.v1`; depends only on `ph-xml`/`ph-jaxb` |
+| Directory indexing | `com.helger.peppol.directory:peppol-directory-client` **1.0.0** (`PDClient`) — mTLS, indexer interface |
+| Directory search | `com.helger.peppol.directory:peppol-directory-searchclient` **1.0.0** — `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException`. No `ph-config` or key store dependency, since the search API is public |
+| Directory search model | `com.helger.peppol.directory:peppol-directory-searchapi` **1.0.0** — `PDResultListMarshaller`, `EPDSearchAPIField`, `CPDSearchAPI`, and the JAXB types `ResultListType` / `MatchType` / `EntityType` in `com.helger.pd.searchapi.v1`; depends only on `ph-xml`/`ph-jaxb` |
 | MLS / MLR / SBDH | `peppol-commons` → `peppol-mls`, `peppol-mlr`, `peppol-sbdh` |
 | Phorm validation | `com.helger:phorm-client` (`PhormClient`, `PhormValidationResult`) — currently 1.0.0-SNAPSHOT |
 | VESID parsing | `ph-diver` (`DVRCoordinate`) |

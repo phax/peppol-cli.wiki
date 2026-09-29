@@ -158,8 +158,20 @@ Requires SMP credentials, and a `--dry-run` plus confirmation for everything.
 
 ## Directory
 
-All details verified against `phoss-directory` (0.19.1-SNAPSHOT). Two separate REST interfaces are involved, with
-very different access requirements — the search API is public, the indexer API needs a client certificate.
+The client side is the standalone, **released** `peppol-directory-client` project
+(groupId `com.helger.peppol.directory`, version **1.0.0**), which ships three artefacts:
+
+| Artefact | Provides |
+|----------|----------|
+| `peppol-directory-searchclient` | `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException` — the public search API |
+| `peppol-directory-searchapi` | `CPDSearchAPI`, `EPDSearchAPIField`, `PDResultListMarshaller` and the JAXB result types — the REST API model |
+| `peppol-directory-client` | `PDClient` — the authenticated indexer API |
+
+Packages are unchanged (`com.helger.pd.searchclient`, `com.helger.pd.searchapi`, `com.helger.pd.client`). Server-side
+behaviour below was verified against the `phoss-directory` server (0.19.1-SNAPSHOT).
+
+Two separate REST interfaces are involved, with very different access requirements — the search API is public, the
+indexer API needs a client certificate.
 
 ### Search (public)
 
@@ -171,12 +183,12 @@ Endpoint shape `{directory URL}/search/1.0/{format}`, where format is `xml` (the
 | `peppol dir search <query>` | Free-text search. | proposed | Maps to the `q` query field. |
 | `peppol dir search --name --country --participant …` | Field-specific search, repeatable per field. | proposed | Verified field names (`EPDSearchField`): `q`, `participant`, `name`, `country`, `geoinfo`, `identifierScheme`, `identifierValue`, `website`, `contact`, `addinfo`, `regdate`, `doctype`. Multiple values per field are supported as repeated parameters. **At least one term is required** — an empty query returns HTTP 400 "No valid query term provided!", which maps to exit 2. `> TODO(verify): ESearchOperator / ESearchOperatorText exist in the publisher, so fields appear to support operators (exact, partial, ranges?). The exact query syntax for expressing an operator over the REST API needs confirming before the CLI exposes it.` |
 | Paging | `--max-items` / `--page-size` / `--all` over the API's own paging. | proposed | Request parameters: `resultPageIndex` (alias `rpi`, default 0) and `resultPageCount` (alias `rpc`, default 20). **Hard server cap `MAX_RESULTS = 1000`** — a first or last result index beyond it is rejected with HTTP 400. The response makes correct paging easy rather than guesswork: `ResultListType` carries **required** attributes `total-result-count`, `used-result-count`, `result-page-index`, `result-page-count`, `first-result-index`, `last-result-index`, plus `query-terms`, `version` and `creation-dt`. So `--all` iterates until `last-result-index` reaches `total-result-count` or the 1000 cap, and the CLI can report precisely — "showing 20 of 347", or "1000 of 4812 — truncated by the server" — instead of ending silently. |
-| Page iteration is the caller's job | | proposed | `PDSearchClient.search (...)` fetches **one** page; the module provides no multi-page helper. So `--all` is implemented in the CLI by looping over `PDSearchQuery.setResultPageIndex (...)`, driven by the response's `total-result-count` and stopping at `CPDSearchAPI.MAX_RESULTS`. `> TODO(decide): is a page-iterating helper worth contributing back to phoss-directory-searchclient, since every consumer will otherwise write the same loop?` |
+| Page iteration is the caller's job | | proposed | Confirmed against 1.0.0: `PDSearchClient.search (...)` fetches **one** page and there is no multi-page helper. So `--all` is implemented in the CLI by looping over `PDSearchQuery.setResultPageIndex (...)`, driven by the response's `total-result-count` and stopping at `CPDSearchAPI.MAX_RESULTS`. `> TODO(decide): contribute a page-iterating helper back to peppol-directory-searchclient, since every consumer will otherwise write the same loop?` |
 | Query echo and timestamp | | proposed | `query-terms` is echoed back by the server and `creation-dt` timestamps the result. Both belong in the JSON envelope: they make a stored CI result self-describing, and `query-terms` satisfies the same audit principle as alias echoing in [CLI Conventions](CLI-Conventions). |
-| Client library | | proposed | **A published client now exists**: `com.helger:phoss-directory-searchclient` (`com.helger.pd.searchclient.PDSearchClient`), so the CLI writes no Directory protocol code. API: constructors taking a host `String`, a `URI`, or a `URI` plus caller-supplied `HttpClientSettings`; `getSearchURL (PDSearchQuery)`; and `search (PDSearchQuery)` returning a `ResultListType` and throwing `IOException`. It is `Closeable`. Note it deliberately does **not** depend on `ph-config` or on a key store — the search API is public, so a caller with no Peppol certificate can use it. |
+| Client library | | proposed | **A released client exists**: `com.helger.peppol.directory:peppol-directory-searchclient:1.0.0` (`com.helger.pd.searchclient.PDSearchClient`), so the CLI writes no Directory protocol code and — unlike the Phorm path — depends on no snapshot. API: constructors taking a host `String`, a `URI`, or a `URI` plus caller-supplied `HttpClientSettings`; `getSearchURL (PDSearchQuery)`; and `search (PDSearchQuery)` returning a `ResultListType` and throwing `IOException`. It is `Closeable`. Note it deliberately does **not** depend on `ph-config` or on a key store — the search API is public, so a caller with no Peppol certificate can use it. |
 | Query building | | proposed | `PDSearchQuery` in the same module: typed per-field terms via `EPDSearchAPIField` (repeatable per field), convenience methods (`generic`, `participantID`, `documentTypeID`, `name`, `countryCode`), paging setters, `hasQueryTerms ()` to catch the empty query the server rejects with HTTP 400, `isBeyondMaxResults ()` to catch the 1000-result cap before sending, and `parseQueryTerms (...)` to read back the `query-terms` attribute a result carries. Constants live in `CPDSearchAPI` (`PATH_SEARCH_10`, `MAX_RESULTS`, the query parameter names and the server defaults). |
 | Rate limiting | | proposed | `PDSearchRateLimitException` is thrown on HTTP 429 and carries `getRetryAfterSeconds ()` from the `Retry-After` header. The CLI must honour it and back off — this matters most in `peppol bulk`, where a naive loop trips the limiter immediately. |
-| Response parsing | | proposed | Handled inside the client by `PDSearchResponseHandler`, which unmarshals with `PDResultListMarshaller` from `com.helger:phoss-directory-searchapi` — so every response is validated against `directory-search-result-list-v1.xsd`. HTTP 404 comes back as `null` ("nothing found"), distinct from an empty result list. Typed model: `ResultListType`, `MatchType`, `EntityType`, `IDType`, `NameType`, `ContactType`. |
+| Response parsing | | proposed | Handled inside the client by `PDSearchResponseHandler`, which unmarshals with `PDResultListMarshaller` from `com.helger.peppol.directory:peppol-directory-searchapi` — so every response is validated against `directory-search-result-list-v1.xsd`. HTTP 404 comes back as `null` ("nothing found"), distinct from an empty result list. Typed model: `ResultListType`, `MatchType`, `EntityType`, `IDType`, `NameType`, `ContactType`. |
 | JSON output derives from the response model | | proposed | `--output json` for `dir search` should be a rendering of `ResultListType`, not an independently invented shape. Per match: `participantID`, zero or more `docTypeID`, and one or more `entity`. Per entity: one or more `name` (each with an optional `language`), `countryCode`, optional `geoInfo`, and repeatable `identifier` (scheme + value), `website` and `contact` (type/name/phone/email), plus optional `additionalInfo` and `regDate`. |
 | Document type IDs come back with search results | A search can answer "what can this participant receive?" without an SMP round trip. | proposed | `MatchType` carries `docTypeID` (zero or more) alongside the participant ID. Worth surfacing, but the output must be clear that this is the **Directory index's** view, which can lag the SMP — `peppol smp can-receive` remains the authoritative answer. |
 | Deleted entities | | proposed | `EntityType` has a `deleted` boolean attribute (default `false`). The CLI must not silently present deleted entities as live: either filter them by default and say how many were hidden, or flag them explicitly. `> TODO(decide): filter or flag?` |
@@ -186,7 +198,7 @@ Endpoint shape `{directory URL}/search/1.0/{format}`, where format is `xml` (the
 ### Indexing (authenticated, SMP operators)
 
 A capability worth having that is easy to overlook: an SMP operator can ask the Directory to index or drop a
-participant. `com.helger:phoss-directory-client` already does this.
+participant. `com.helger.peppol.directory:peppol-directory-client` already does this.
 
 | Command sketch | Description | Status | Notes / Libraries |
 |---|---|---|---|

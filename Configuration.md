@@ -139,7 +139,7 @@ Notes grounded in verified source:
   | Library | Its own configuration | Keys |
   |---------|----------------------|------|
   | `smp-client-base` | `SMPClientConfiguration` — reads `application.properties` with an `smp-client.properties` fallback | trust store type/path/password |
-  | `phoss-directory-client` | `PDClientConfiguration` | `pdclient.keystore.path` / `.type` / `.password` / `.key.alias` / `.key.password`, plus HTTP timeouts and proxy |
+  | `peppol-directory-client` 1.0.0 | `PDClientConfiguration` | `pdclient.keystore.path` / `.type` / `.password` / `.key.alias` / `.key.password`, plus HTTP timeouts and proxy |
   | `phorm` (server side) | its own properties | `phorm.api.requiredtoken` etc. — not the CLI's concern, but the token must match |
 
   Since all of them sit on `ph-config`, they will happily read the *same* `application.properties` the CLI might
@@ -147,6 +147,7 @@ Notes grounded in verified source:
   client **programmatically** from its own `peppol.cli.*` keys rather than letting these mechanisms discover files
   on their own — one visible configuration surface, one `peppol config show`.
   `> TODO(decide): confirm the programmatic approach, and check whether each client actually allows full programmatic configuration or falls back to its own config in places.`
+  Note `peppol-directory-client` 1.0.0 ships an `example-config/application.properties`, which is the reference for the keys it reads.
 - `> TODO(decide): which authentication schemes the SMP write commands must support. Different SMP implementations differ here, and it drives the .auth.type key.`
 
 ## Secrets

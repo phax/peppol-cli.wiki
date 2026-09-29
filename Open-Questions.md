@@ -76,11 +76,16 @@ Java 17, so this project overrides the `java.version` property.
 Remaining detail: whether the distribution archive should bundle a runtime (via `jlink`) so users do not have to
 install Java 25 themselves.
 
-## 7. Licence
+## 7. Licence — **resolved: Apache License 2.0**
 
-**Apache License 2.0 is proposed**, for consistency with the other projects in this ecosystem. The repository
-already contains an Apache 2.0 `LICENSE` file.
-`> TODO(verify): confirm Apache 2.0 is intended for this project, and check the licences of all planned dependencies for compatibility — picocli is Apache 2.0, but every transitive dependency should be reviewed once the dependency set is fixed`
+See [ADR-008](Decisions#adr-008-apache-license-20). The repository already contains the Apache 2.0 `LICENSE` file,
+and every project this one builds on uses the same licence.
+
+Remaining, and genuinely separate from the choice itself: a licence review of the **transitive** dependency set once
+the module list is fixed. Everything directly planned is Apache 2.0 (picocli, ph-commons, peppol-commons,
+peppol-directory-client, phorm-client), but the SOAP/JAX-WS stack pulled in by `peppol-sml-client` and the
+`dnsjava` dependency are the ones to check, since neither is a phax project.
+`> TODO(verify): run a licence report over the resolved dependency tree before the first release.`
 
 ## 8. Windows support level
 
