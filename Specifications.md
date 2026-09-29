@@ -9,8 +9,32 @@ that cite "the SML specification" or "the SMP specification" mean the versions b
 |------|----------------|-------|
 | **Peppol Service Metadata Locator (SML)** | 1.3.0, 2025-02-06 | Discovery flow, the DNS name format, the participant hash, U-NAPTR rules, and the two SOAP management interfaces with all their operations and faults. |
 | **Peppol Service Metadata Publishing (SMP)** | 1.4.0, 2025-02-06 | The REST **read** interface, resource URLs, percent encoding, HTTP status codes, the XML signature profile, and the redirect scheme. 1.4.0's change note is "Changes for mandatory TLS usage". |
+| **OpenPeppol Service Provider Identification Scheme (SPIS)** | 1.0.0, 2025-05-08 | The authoritative definition of the Seat ID and the SPID: structure, constraints, the canonical regular expression and the lexical representation. Published at `https://docs.peppol.eu/edelivery/policies/`. |
+| **Peppol PKI 2025 — Issuing and Enrolment Process** | OpenPeppol Confluence, OPMA space | CSR requirements (RSA, 2048-bit, **minimal subject** — the CA overrides Subject, SAN and extensions per profile), the Seat ID definition, and the G2/G3 generation naming with their DigiCert platforms. |
+| **Peppol PKI 2025 — Certificate Authorities** | OpenPeppol Confluence, OPMA space | The two-tier G3 hierarchy with a **separate issuing CA per role** (Access Point, SMP), and the in-service dates: PROD from 2026-01-01, TEST (pilot) from 2025-07-01. |
 
-Both are published under CC BY-NC-ND 4.0 by OpenPeppol AISBL at `https://docs.peppol.eu/edelivery/`.
+The first two are published under CC BY-NC-ND 4.0 by OpenPeppol AISBL at `https://docs.peppol.eu/edelivery/`; the
+PKI pages live in the OpenPeppol members area on Confluence.
+
+### Certificate parameters, read from the certificates themselves
+
+The Confluence pages describe the process but not the certificate contents, so these were taken from the G3 trust
+stores bundled in `peppol-commons` (`peppol-commons/src/main/resources/truststore/2025/*.p12`, password `peppol`) —
+authoritative, and checkable by anyone with the repository. All six CAs are `SHA256withRSA` with RSA-4096 keys,
+valid from 2025-01-14 to 2035-01-13/14.
+
+| Role | Production Subject DN | Test (pilot) Subject DN |
+|------|----------------------|--------------------------|
+| Root | `CN=PEPPOL Root CA - G3, O=OpenPEPPOL AISBL, C=BE` | `CN=PEPPOL Root TEST CA - G3, OU=FOR TEST ONLY, O=OpenPEPPOL AISBL, C=BE` |
+| Access Point | `CN=PEPPOL ACCESS POINT CA - G3, O=OpenPEPPOL AISBL, C=BE` | `CN=PEPPOL ACCESS POINT TEST CA - G3, OU=FOR TEST ONLY, O=OpenPEPPOL AISBL, C=BE` |
+| SMP | `CN=PEPPOL SERVICE METADATA PUBLISHER CA - G3, O=OpenPEPPOL AISBL, C=BE` | `CN=PEPPOL SERVICE METADATA PUBLISHER TEST CA - G3, OU=FOR TEST ONLY, O=OpenPEPPOL AISBL, C=BE` |
+
+Revocation, from the CA certificate extensions: CRL `http://crl.one.nl.digicert.com/PEPPOLRootCA-G3.crl`, OCSP
+`http://ocsp.one.nl.digicert.com`.
+
+The **`OU=FOR TEST ONLY`** marker on every pilot CA is the useful operational detail: it makes a test certificate
+unmistakable, so the CLI can say "this is a TEST certificate but --network is prod" instead of reporting a generic
+chain failure.
 
 ## Referenced normatively by those two
 
