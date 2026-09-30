@@ -163,7 +163,17 @@ Rules, which exist because the underlying data is messier than it first appears:
    lowercased, with spaces and punctuation collapsed to hyphens, so no shell quoting is needed.
 2. **Ambiguity is an error, never a guess.** Verified: 16 of the 321 document type display names in code list v9.7
    are used by two entries each — typically a `busdox-docid-qns` and a `peppol-doctype-wildcard` variant of the
-   same profile. An ambiguous alias exits 2 and lists the candidates with the flag needed to disambiguate.
+   same profile. This applies to **every** command that accepts an alias, including the `codelist` actions
+   themselves. When an alias resolves to more than one identifier the command **fails** — it does not pick one,
+   and it does not pick the first:
+   - Exit code **2** (usage error): the input cannot be acted on unambiguously.
+   - The message says so plainly — *"alias is not unique"* — names each candidate identifier in full, and states
+     the remedy: **pass the full identifier instead**.
+   - In `--output json` the failure carries the stable code `ALIAS_NOT_UNIQUE` and the candidates as a typed list,
+     so a pipeline can report them without scraping text.
+
+   Guessing here would be the worst possible failure: the command would succeed, the output would look right, and
+   the answer would be about a different document type than the user meant.
 3. **The resolved identifier is always echoed** — on stderr in text mode, as an explicit field in JSON. An audit
    trail must record what was actually queried.
 4. **Aliases are a convenience, not a contract.** Display names can change between code list versions, so a

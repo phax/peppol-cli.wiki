@@ -59,10 +59,12 @@ Straightforward, and most of the correctness lives here because most of the logi
   surfacing correctly. **Do not assert that the per-kind `CODE_LIST_VERSION` values match each other** — each code
   list is versioned independently, so they are legitimately allowed to differ and such a test would fail for a
   correct library. Assert instead that each version is reported, and reported against the right kind.
-- **Alias resolution.** A slugified display name resolves to the expected full identifier; an **ambiguous** alias
-  (one of the 16 duplicated display names in v9.7) exits 2 and lists both candidates rather than picking one; and
-  the resolved full identifier appears in the output. The ambiguity test is the important one — it is the case
-  that would otherwise silently return the wrong document type.
+- **Alias resolution.** A slugified display name resolves to the expected full identifier, and the resolved full
+  identifier appears in the output. The **ambiguity** case is the important one and needs asserting per command
+  family — a lookup command *and* a `codelist` action — because it is the case that would otherwise silently answer
+  about the wrong document type: one of the 16 duplicated display names in v9.7 must exit **2**, emit
+  *"alias is not unique"*, list **both** candidates in full, and in JSON carry `ALIAS_NOT_UNIQUE` with the
+  candidates as data. Assert explicitly that it does **not** resolve to the first match.
 - **Transport profiles: assert Peppol validity is judged against the Peppol code list**, and explicitly **do not**
   assert that `EPredefinedTransportProfileIdentifier` and `ESMPTransportProfile` agree — the latter is a wider
   collection, so they legitimately differ and an equality test would fail against a correct library. The valuable
