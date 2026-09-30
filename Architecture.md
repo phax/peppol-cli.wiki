@@ -33,7 +33,7 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 | Directory indexing | `com.helger.peppol.directory:peppol-directory-client` **1.0.0** (`PDClient`) — mTLS, indexer interface |
 | Directory search | `com.helger.peppol.directory:peppol-directory-searchclient` **1.0.0** — `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException`. No `ph-config` or key store dependency, since the search API is public |
 | Directory search model | `com.helger.peppol.directory:peppol-directory-searchapi` **1.0.0** — `PDResultListMarshaller`, `EPDSearchAPIField`, `CPDSearchAPI`, and the JAXB types `ResultListType` / `MatchType` / `EntityType` in `com.helger.pd.searchapi.v1`; depends only on `ph-xml`/`ph-jaxb` |
-| MLS / MLR / SBDH | `peppol-commons` → `peppol-mls`, `peppol-mlr`, `peppol-sbdh` |
+| MLS / SBDH | `peppol-commons` → `peppol-mls`, `peppol-sbdh`. Not `peppol-mlr` — MLR is end of life, see [Rejected features](Feature-Catalogue#rejected-features) |
 | Phorm validation | `com.helger:phorm-client` (`PhormClient`, `PhormValidationResult`) — currently 1.0.0-SNAPSHOT |
 | VESID parsing | `ph-diver` (`DVRCoordinate`) |
 | Local document type detection | `ddd-model` (`DocumentDetailsDeterminator`, `DocumentDetails`) — a compile dependency of `phorm-client`, so available either way |
