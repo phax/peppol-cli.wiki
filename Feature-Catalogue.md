@@ -4,9 +4,29 @@ Every planned command, by area. **All entries are `proposed`** — nothing here 
 
 Status values: `proposed` · `accepted` · `deferred` · `rejected`.
 
-Library references were checked against the local `peppol-commons` 13.0.1-SNAPSHOT, `phorm`, `ddd`, `ph-diver`
-and `ph-commons` sources. Where a capability does **not** exist in the libraries, the Notes column says so
-explicitly rather than implying reuse.
+Library references were checked against the sources of `peppol-commons` 13.1.x, `peppol-directory-client` 1.0.0,
+`phorm-client` 1.0.0-SNAPSHOT, `ph-nss` 1.0.0, `ddd-model`, `ph-diver` and `ph-commons`, and against the
+specifications listed in [Specifications](Specifications). Where a capability does **not** exist in the libraries,
+the Notes column says so explicitly rather than implying reuse.
+
+## Contents
+
+- [Identifiers](Feature-Catalogue#identifiers)
+- [DNS / Discovery](Feature-Catalogue#dns-discovery)
+- [SML](Feature-Catalogue#sml)
+  - [Available to an authenticated SMP operator](Feature-Catalogue#available-to-an-authenticated-smp-operator)
+- [SMP — read](Feature-Catalogue#smp-read)
+- [phoss-SMP — write](Feature-Catalogue#phoss-smp-write)
+- [Directory](Feature-Catalogue#directory)
+  - [Search (public)](Feature-Catalogue#search-public)
+  - [Indexing (authenticated, SMP operators)](Feature-Catalogue#indexing-authenticated-smp-operators)
+- [Certificates / PKI](Feature-Catalogue#certificates-pki)
+- [Endpoint diagnostics](Feature-Catalogue#endpoint-diagnostics)
+- [Code lists](Feature-Catalogue#code-lists)
+- [Validation](Feature-Catalogue#validation)
+- [MLS](Feature-Catalogue#mls)
+- [Bulk](Feature-Catalogue#bulk)
+- [Rejected features](Feature-Catalogue#rejected-features)
 
 ## Identifiers
 
