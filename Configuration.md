@@ -110,6 +110,7 @@ that the common case needs no user configuration at all.
 | Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
 | HTTP | `peppol.cli.http.connect.timeout` (default `10s`), `peppol.cli.http.read.timeout` (default `2m`), `peppol.cli.http.retries` |
 | DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled` |
+| Bulk concurrency | `peppol.cli.bulk.parallel.per.smp` (default `2`; values above `4` warn), `peppol.cli.bulk.parallel.dns`, `peppol.cli.bulk.parallel.directory`. Separate keys because the three target different things: per-participant SMP infrastructure, the caller's own resolver, and one shared Directory service. |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
 | Output | `peppol.cli.output.format`, `peppol.cli.output.color` |
 
@@ -231,6 +232,12 @@ peppol.cli.dns.timeout = 5s
 # Override the system resolvers, e.g. to query an authoritative server directly
 # peppol.cli.dns.servers = 8.8.8.8,1.1.1.1
 peppol.cli.http.retries = 2
+
+# --- Bulk concurrency ------------------------------------------------------
+# Concurrent requests PER resolved SMP, not in total. Values above 4 are
+# accepted but produce a warning - an SMP operator cannot tell aggressive
+# tooling from a small attack.
+peppol.cli.bulk.parallel.per.smp = 2
 
 # --- Proxy ------------------------------------------------------------------
 # peppol.cli.proxy.host = proxy.example.org
