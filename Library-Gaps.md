@@ -51,7 +51,7 @@ Not `peppol-cli` requirements, but they will mislead whoever implements it.
 
 | Gap | Affected feature | Consequence if not closed |
 |-----|------------------|---------------------------|
-| 1 | `peppol id check-value` | Without the wiring, GLN identifiers get syntax-only validation and the command silently under-delivers. With it, the check is ~10 lines. |
+| 1 | `peppol pid check-value` | Without the wiring, GLN identifiers get syntax-only validation and the command silently under-delivers. With it, the check is ~10 lines. |
 | 2 | Config discovery | Every CLI in the ecosystem keeps reinventing it. |
 
 ## Proposal: per-user configuration discovery in `ph-config`

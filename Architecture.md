@@ -82,7 +82,7 @@ Main class following the ecosystem's convention (`com.helger.kaltblut.cli.Kaltbl
 - **Network profile values come from the libraries**, via `EPeppolNetwork` and `ESML` — not from constants in
   this project.
 - **Startup cost is a feature requirement.** Avoid eager classloading of the JAXB and SOAP stacks for commands
-  that do not need them; a `peppol id validate` should not pay for `peppol-sml-client`.
+  that do not need them; a `peppol pid validate` should not pay for `peppol-sml-client`.
 
 ## Packaging
 
@@ -203,7 +203,7 @@ tap, but the bar is much higher:
 - An open source licence Homebrew accepts — Apache 2.0 qualifies.
 - No duplication of an existing formula, and it must not be trivially replaceable by a one-line script.
 - It must pass `brew audit --strict --online --new` and the CI build (`brew test-bot`), which includes a
-  meaningful `test do` block. A good test here: run `peppol id validate` on a known-good identifier and assert
+  meaningful `test do` block. A good test here: run `peppol pid validate` on a known-good identifier and assert
   the output, since that needs no network.
 - **Maintenance obligation.** Once in core, every release should be followed by a `brew bump-formula-pr`. That
   is an ongoing commitment, which is the real reason to start with a tap.

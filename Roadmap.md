@@ -18,7 +18,7 @@ the network.
 | Project skeleton | Maven build, picocli command tree, fat JAR, distribution archive. |
 | [Configuration](Configuration) | File discovery, network profiles, environment overrides, `peppol config show`. |
 | Output plumbing | `text` and `json` renderers, the stable JSON envelope, exit code mapping, stdout/stderr split. |
-| Identifiers | `peppol id validate`, `peppol id inspect`. |
+| Identifiers | Three areas, because the rules differ per type: `peppol pid …`, `peppol doctypeid …`, `peppol procid …`. |
 | DNS / Discovery | `peppol dns hash`, `peppol dns resolve` with the step-by-step chain. |
 | SMP read | `peppol smp service-group`, `peppol smp metadata`, `peppol smp verify-signature`, `peppol smp can-receive`. |
 | Code lists | `peppol codelist list`, `peppol codelist search`, offline bundled data, and `active`/`deprecated`/`removed` state filtering. |
@@ -71,7 +71,7 @@ scheduled upstream first, or the features move milestone. Full detail in [Librar
 
 | Needed for | Gap | Milestone at risk |
 |-----------|-----|-------------------|
-| `peppol id check-value` (GLN) | GLN algorithm exists in `ph-masterdata` (`GTINValidator.isValidGLN`) but is not wired into the `peppol-id-checks` SPI | M1 — small upstream fix, no new dependency |
+| `peppol pid check-value` (GLN) | GLN algorithm exists in `ph-masterdata` (`GTINValidator.isValidGLN`) but is not wired into the `peppol-id-checks` SPI | M1 — small upstream fix, no new dependency |
 | SMP write commands | No standardised SMP management API (SMP 1.4.0 §3) | M3 — scope must be decided, not discovered |
 | Config discovery | `ph-config` has no XDG/`%APPDATA%` discovery | M1 — needed either way, better solved upstream |
 

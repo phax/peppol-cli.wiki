@@ -12,7 +12,7 @@ The project is named **`peppol-cli`**, the executable is **`peppol`**.
 | Java base package | `com.helger.peppol.cli` &nbsp; `> TODO(verify): confirm` |
 
 Rationale: the repository name says exactly what the artefact is, and the executable name is what a user
-would type first when guessing. Every command reads as a sentence — `peppol smp lookup`, `peppol id validate`,
+would type first when guessing. Every command reads as a sentence — `peppol smp lookup`, `peppol pid validate`,
 `peppol cert verify`. A `ph`-prefixed pun would be recognisable inside the `phax` ecosystem but meaningless
 to the AP and SMP operators who are the primary audience.
 

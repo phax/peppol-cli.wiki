@@ -11,9 +11,23 @@ peppol <area> <action> [options] [arguments]
 
 Exactly two levels before the arguments. No deeper nesting; if an area grows too large, it becomes its own area.
 
+The four identifier areas are separate for a substantive reason, not tidiness. **POLICY 2** of the Peppol Policy
+for use of Identifiers makes participant identifier values case-**insensitive** while document type and process
+identifier values are case-**sensitive**; one `id validate` would have to pick a comparison rule or guess from the
+input, and either way some answers would be wrong. `spid` is separate because SPIS 1.0.0 is its own specification
+with its own structure, length limit and assigning authority. The area name states which rule set applies.
+
+`pid` and `spid` overlap on purpose: SPIS is registered as participant identifier scheme ICD 0242, so
+`peppol pid validate 0242:000270` and `peppol spid validate 000270` are both legitimate and ask different
+questions. The `pid` command validates the participant envelope and delegates the value to the SPIS rules, and says
+in its output which rule set it applied — so the two areas can never appear to contradict each other.
+
 | Area | Purpose | Examples |
 |------|---------|----------|
-| `id` | Identifier validation and inspection | `peppol id validate`, `peppol id inspect` |
+| `pid` | Participant identifier validation and inspection | `peppol pid validate`, `peppol pid normalise`, `peppol pid scheme` |
+| `doctypeid` | Document type identifier validation and inspection | `peppol doctypeid validate`, `peppol doctypeid parse` |
+| `procid` | Process identifier validation | `peppol procid validate` |
+| `spid` | Service Provider ID and Seat ID handling | `peppol spid validate`, `peppol spid seat`, `peppol spid main-id` |
 | `dns` | Hash calculation and the DNS resolution chain | `peppol dns hash`, `peppol dns resolve` |
 | `sml` | SML queries and registrations | `peppol sml query`, `peppol sml register-smp` |
 | `smp` | SMP read, per Peppol SMP 1.4.0 | `peppol smp lookup`, `peppol smp can-receive` |
@@ -106,7 +120,7 @@ them non-negotiable:
 Rules:
 - "Not found" (3) and "found but invalid" (4) are deliberately different. `peppol smp can-receive` returning 3
   means *this participant is not registered*; returning 4 means *registered, but cannot receive what you asked for*.
-- A command that only reports information (`peppol id inspect`, `peppol codelist search`) returns 0 whenever it
+- A command that only reports information (`peppol doctypeid parse`, `peppol codelist search`) returns 0 whenever it
   produced its report, even if the report contains warnings.
 - **A warning never changes the exit code.** A warning is advice about something that is currently valid; a non-zero
   exit means a check actually failed. Mixing the two makes every exit code ambiguous and trains people to ignore
