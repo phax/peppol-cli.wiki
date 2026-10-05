@@ -109,7 +109,7 @@ that the common case needs no user configuration at all.
 | Directory | `peppol.cli.directory.url` (defaults from the network profile). Indexing additionally needs a client certificate — reuse `peppol.cli.keystore.*` rather than introducing a second keystore, unless a separate Directory certificate is genuinely required. `> TODO(verify): whether the Directory indexer accepts the same SMP certificate used for SML operations.` |
 | Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
 | HTTP | `peppol.cli.http.connect.timeout` (default `10s`), `peppol.cli.http.read.timeout` (default `2m`), `peppol.cli.http.retries` |
-| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled` |
+| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled`, `peppol.cli.dns.dnssec.enabled` (default `false`, matching `AbstractBDXLURLProvider.DEFAULT_DNSSEC_VALIDATION`), `peppol.cli.dns.dnssec.key.cache.ttl` (library default 1 hour) |
 | Bulk concurrency | `peppol.cli.bulk.parallel.per.smp` (default `2`; values above `4` warn), `peppol.cli.bulk.parallel.dns`, `peppol.cli.bulk.parallel.directory`. Separate keys because the three target different things: per-participant SMP infrastructure, the caller's own resolver, and one shared Directory service. |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
 | Output | `peppol.cli.output.format`, `peppol.cli.output.color` |

@@ -97,6 +97,13 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   `> TODO(decide): is a live smoke test against a real Phorm instance wanted in T4, since phorm-client's own tests cover the protocol?`
 - **DNS.** A stub resolver returning prepared NAPTR results, plus the failure shapes: NXDOMAIN, a NAPTR record
   with no usable service, a timeout, and a malformed record.
+- **DNSSEC.** All four `EDnsSecValidationStatus` values need a case, because they map to different behaviour:
+  `NOT_VALIDATED` (the default path, `--dnssec` absent), `SECURE` (the expected result, since both SML zones are
+  signed), `INSECURE` → reported as an **anomaly** at exit 0, because a provably-unsigned answer from a
+  known-signed zone means something is interfering, and `BOGUS` → a prominent security finding with a non-zero
+  exit. Two further cases: a validated `NXDOMAIN` must be reported as *provably* not registered (exit 3) rather
+  than as a failed lookup; and the **resolver that strips DNSSEC records** must produce output blaming the resolver
+  and suggesting `--dns-server`, not output reporting every participant as unregistered.
 - **Directory.** The protocol layer belongs to `peppol-directory-searchclient`, so these tests cover the CLI's use of
   it, not the HTTP itself: inject a stub `HttpClientSettings` (the `PDSearchClient (URI, HttpClientSettings)`
   constructor exists for exactly this) or stub the endpoint, serving recorded result lists validated against the
