@@ -16,6 +16,7 @@ Status values: `proposed` · `accepted` · `deferred` · `rejected` · `supersed
 | [ADR-006](Decisions#adr-006-picocli-as-the-cli-framework) | picocli as the CLI framework | accepted |
 | [ADR-007](Decisions#adr-007-peppol-only-no-other-networks) | Peppol only, no other networks | accepted |
 | [ADR-008](Decisions#adr-008-apache-license-20) | Apache License 2.0 | accepted |
+| [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default) | DNSSEC validation on by default | accepted |
 
 ---
 
@@ -217,5 +218,46 @@ Apache 2.0, as is picocli. The repository was created with an Apache 2.0 `LICENS
   [Open Questions](Open-Questions) #7.
 - "Peppol" remains an OpenPeppol trademark, which the licence does not affect — see [Naming](Naming) and the
   disclaimer in the page footer.
+
+**Status.** accepted
+
+---
+
+## ADR-009: DNSSEC validation on by default
+
+**Context.** SML 1.3.0 §5 "DNS Spoof Mitigation" describes the threat directly: someone holding a rogue
+certificate could use DNS poisoning or a man-in-the-middle attack to make senders resolve a participant to a
+malicious SMP, routing messages to an attacker-controlled access point. It recommends DNSSEC as the mitigation.
+
+Three facts make acting on that recommendation practical now rather than aspirational. The Peppol SML zones are
+**verifiably signed** — DS records at every level of `peppol.org` → `tech.peppol.org` → `prod.tech.peppol.org` →
+`sml.prod.tech.peppol.org`, algorithm 13, and the test zone likewise — and a validating resolver returns
+authenticated data for them. The libraries support validation: `ph-dns` 11.4.7's `com.helger.dns.dnssec` package,
+exposed by `peppol-commons` 13.1.2 as `AbstractBDXLURLProvider.setDnsSecValidation (boolean)`. And the library's own
+default is `false`, so the choice is explicitly ours to make.
+
+**Decision.** DNSSEC validation is **enabled by default**, overriding
+`AbstractBDXLURLProvider.DEFAULT_DNSSEC_VALIDATION`. `--no-dnssec` disables it. On validation failure the command
+fails; it never falls back to an unvalidated lookup.
+
+**Consequences.**
+- A resolved SMP URL is authenticated by default, so the tool's answers are trustworthy without the user having to
+  know to ask for it. For a diagnostic tool, the default answer being the stronger one is the whole point.
+- "Not found" becomes **provably** not found: the SML zones' authenticated denial of existence means exit code 3
+  carries real information rather than just an absence of data.
+- **The significant cost:** a user whose resolver does not forward DNSSEC records sees *every* lookup fail on their
+  first command. That is a bad first impression caused by something outside their control, so the quality of that
+  one error message is now a requirement rather than a nicety — it must name the resolver as the cause and offer
+  `--dns-server` and `--no-dnssec` side by side. The [Feature Catalogue](Feature-Catalogue) records this, and
+  `peppol config validate` checks the resolver up front.
+- **No silent fallback**, deliberately. Falling back on failure would provide the appearance of protection with
+  none of the substance, and silent downgrade is the attack DNSSEC prevents. Proceeding unvalidated requires an
+  explicit flag, which is visible in shell history and CI configuration.
+- This **diverges from the library default**, which is worth stating in the documentation so that a difference in
+  behaviour between `peppol-cli` and another `peppol-commons` consumer is not mistaken for a bug in either.
+- Slightly more work per lookup (signature validation, key fetching), mitigated by the library's DNSSEC key cache —
+  `DnsSecHelper.DEFAULT_KEY_CACHE_MAX_TTL` is one hour.
+- If OpenPeppol ever unsigned a zone, the default would need revisiting; an `INSECURE` result would surface that
+  immediately rather than silently.
 
 **Status.** accepted

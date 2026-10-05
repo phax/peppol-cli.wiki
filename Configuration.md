@@ -109,7 +109,7 @@ that the common case needs no user configuration at all.
 | Directory | `peppol.cli.directory.url` (defaults from the network profile). Indexing additionally needs a client certificate — reuse `peppol.cli.keystore.*` rather than introducing a second keystore, unless a separate Directory certificate is genuinely required. `> TODO(verify): whether the Directory indexer accepts the same SMP certificate used for SML operations.` |
 | Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
 | HTTP | `peppol.cli.http.connect.timeout` (default `10s`), `peppol.cli.http.read.timeout` (default `2m`), `peppol.cli.http.retries` |
-| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled`, `peppol.cli.dns.dnssec.enabled` (default `false`, matching `AbstractBDXLURLProvider.DEFAULT_DNSSEC_VALIDATION`), `peppol.cli.dns.dnssec.key.cache.ttl` (library default 1 hour) |
+| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled`, `peppol.cli.dns.dnssec.enabled` (**default `true`** — deliberately overriding the library default of `false`, see [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default)), `peppol.cli.dns.dnssec.key.cache.ttl` (library default 1 hour) |
 | Bulk concurrency | `peppol.cli.bulk.parallel.per.smp` (default `2`; values above `4` warn), `peppol.cli.bulk.parallel.dns`, `peppol.cli.bulk.parallel.directory`. Separate keys because the three target different things: per-participant SMP infrastructure, the caller's own resolver, and one shared Directory service. |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
 | Output | `peppol.cli.output.format`, `peppol.cli.output.color` |
@@ -229,6 +229,11 @@ peppol.cli.http.read.timeout = 2m
 # Overall budget for a DNS lookup. Note this is divided across the resolvers
 # that are tried, so each single resolver gets roughly half of it.
 peppol.cli.dns.timeout = 5s
+# DNSSEC validation of the discovery chain. ON by default: the Peppol SML
+# zones are signed, so this works - but your resolver must forward DNSSEC
+# records, otherwise every lookup fails. Set to false, or pass --no-dnssec,
+# if your resolver cannot do it.
+peppol.cli.dns.dnssec.enabled = true
 # Override the system resolvers, e.g. to query an authoritative server directly
 # peppol.cli.dns.servers = 8.8.8.8,1.1.1.1
 peppol.cli.http.retries = 2
