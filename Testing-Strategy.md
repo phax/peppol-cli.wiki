@@ -54,7 +54,14 @@ Straightforward, and most of the correctness lives here because most of the logi
 - **U-NAPTR URI rules.** Table-driven: a URI with `http`, with userinfo, with a query and with a fragment must each
   be rejected with the specific rule cited; the four example URLs the spec calls valid must each be accepted.
 - **Endpoint validity windows.** `ServiceActivationDate` in the future and `ServiceExpirationDate` in the past must
-  both make an endpoint unusable, with a missing date meaning unbounded. Tested at a fixed evaluation date.
+  both make an endpoint unusable, with a missing date meaning unbounded. Always tested at a **fixed** evaluation
+  date, never at "now" — which `--at` makes straightforward, and which is also the test for `--at` itself: the same
+  fixture must answer "can receive" at one date and "cannot" at another, and the answer must state which date it
+  used.
+- **Transport profile selection.** A participant publishing endpoints for a profile other than the requested one
+  must produce the distinct answer — registered, document type supported, but not over that profile, listing what
+  it does publish — rather than a bare "cannot receive". Also assert the default is the active Peppol AS4 profile
+  when `--transport-profile` is omitted.
 - **Code lists.** Counts and spot checks per kind, and the three-valued state (`active`/`deprecated`/`removed`)
   surfacing correctly. **Do not assert that the per-kind `CODE_LIST_VERSION` values match each other** — each code
   list is versioned independently, so they are legitimately allowed to differ and such a test would fail for a
@@ -86,6 +93,11 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
 - **Signature verification** needs both a positive and, importantly, negative fixtures: a tampered body, a
   signature from an untrusted CA, an expired signing certificate. A signature check that never fails in tests is
   not a tested signature check.
+- **Signed versus unsigned resources.** Only `SignedServiceMetadata` is signed; the `ServiceGroup` listing is not.
+  So assert that `verify-signature` requires both a participant and a document type, and that commands reading the
+  service group report their output as unauthenticated rather than implying a verified signature. One further test
+  guards the forward-compatibility note: a `ServiceGroup` fixture that *does* carry a `ds:Signature` must be
+  verified, proving the code path keys off the signature's presence rather than off which resource was requested.
 - **Phorm.** The protocol belongs to `phorm-client`, so these tests cover the CLI's use of it and its mapping of
   `PhormValidationResult` and `PhormClientException` onto output and exit codes. Fixture-driven `PhormValidationResult`
   values must include: a clean pass, a document with findings (→ exit 4), an interrupted validation

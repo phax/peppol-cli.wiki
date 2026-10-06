@@ -253,6 +253,13 @@ Result sets that can be large (Directory search, service group listings, bulk op
 In `--output json` a truncated result is marked as such in the envelope, so a CI consumer can tell "10 results"
 from "the first 10 of many".
 
+**One documented exception: `peppol sml participant`.** There, fetching everything is a separate action —
+`listall` — rather than `list --all`. The convention above assumes the one-page and all-pages forms differ only in
+how much they return, whereas here the all-pages form issues potentially thousands of authenticated SOAP calls
+instead of one and cannot guarantee a consistent set of data. Those are different operations, not two sizes of the
+same one, so they get different names and the cost is visible in what the user types. If another command ever has
+the same shape, it should follow the same pattern rather than overloading `--all`.
+
 ## Long-running operations: wait
 
 SML registrations become visible through DNS only after propagation, which makes "register, then immediately
