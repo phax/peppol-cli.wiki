@@ -179,35 +179,54 @@ alongside `SPIDHelper`, which already owns Seat ID handling, fits better — `EP
 `getFromIDOrNull`. Plus a convenience on `SPIDHelper`, `getAuthorityFromSeatID (String)`, so callers need not slice
 the prefix themselves.
 
-### Seed values
+### The list, derived from the published authorities
 
-Collected informally and **not verified against any published source**. They should be reviewed before the list is
-published, and the javadoc should record where each came from.
+The set of valid prefixes is the **country code of each Peppol Authority listed at
+`https://peppol.org/members/peppol-authorities/`, plus `OP` for OpenPeppol**. That page lists 26 jurisdictional
+authorities and OpenPeppol as the coordinating authority, giving:
 
-| Prefix | Authority |
-|--------|-----------|
-| `OP` | OpenPeppol |
-| `AE` | United Arab Emirates |
-| `AU` | Australia |
-| `DE` | Germany |
-| `JP` | Japan |
-| `NO` | Norway |
-| `NZ` | New Zealand |
-| `OM` | Oman |
-| `SG` | Singapore |
-| `SK` | Slovakia |
+| Prefix | Authority | Prefix | Authority |
+|--------|-----------|--------|-----------|
+| `OP` | OpenPeppol (coordinating) | `LU` | Luxembourg |
+| `AE` | United Arab Emirates | `MY` | Malaysia |
+| `AU` | Australia | `NG` | Nigeria |
+| `BE` | Belgium | `NL` | The Netherlands |
+| `DE` | Germany | `NO` | Norway |
+| `DK` | Denmark | `NZ` | New Zealand |
+| `FI` | Finland | `OM` | Oman |
+| `FR` | France | `PL` | Poland |
+| `IE` | Ireland | `PT` | Portugal |
+| `IS` | Iceland | `SE` | Sweden |
+| `IT` | Italy | `SG` | Singapore |
+| `JP` | Japan | `SK` | Slovakia |
+| | | `TW` | Taiwan |
 
-Every prefix except `OP` coincides with an ISO 3166-1 alpha-2 country code. That is a coincidence **worth not
-relying on**: the prefix identifies an authority, not a country, and `OP` is the standing proof. Deriving names from
-a country-code table instead of this list would be wrong for OpenPeppol and would silently invent names for any
-future non-geographic authority.
+**Corroborated by real certificates.** Every Seat ID observed while researching this wiki maps to an authority on
+that list: `PNL000052` (Netherlands) and `PNO000070` (Norway) from the signed SMP metadata in `peppol-commons` test
+resources, `POP000000` and `POP000270` (OpenPeppol), `PDE000270` (Germany), and `PSE000055` (Sweden) from the
+OpenPeppol PKI documentation. Five independent prefixes, five matches — which is reasonable evidence that the
+derivation rule is right.
+
+**Two entries need a decision rather than a derivation:**
+
+- **England** — Supply Chain Coordination Ltd is listed as the authority for *England*, which has no ISO 3166-1
+  alpha-2 code of its own. `> TODO(verify): is the prefix GB, or something else? This is the one entry the country-code rule cannot settle by itself.`
+- **Greece** — ISO 3166-1 gives `GR`, while EU VAT uses `EL` for the same country, and PFUOI 4.4.0 explicitly
+  handles the `EL` prefix elsewhere. `> TODO(verify): GR or EL?`
+
+Note also that `OP` is the only prefix that is not a country code at all, which is why the list cannot be replaced
+by a country-code lookup — see below. And since authorities are added over time, any compiled list lags reality,
+which makes the next section a requirement rather than a nicety.
 
 ### Unknown prefixes must stay valid
 
-The important consequence. An unknown prefix means "an authority this list does not know yet", **not** an invalid
-Seat ID:
+An unknown prefix means "an authority this list does not know yet", **not** an invalid Seat ID:
 
 - `isValidSeatID` must keep matching on the format alone and never against this list, so a Seat ID from a newly
   onboarded authority still validates.
 - A lookup that misses returns `null`, and the CLI shows the raw prefix rather than an error or a guess.
 - `> TODO(decide): should an unknown prefix produce a note such as "authority NN is not in this build's list" — honest about the gap and a prompt to report it — or stay silent, to avoid noise on a perfectly valid identifier?`
+
+And the rule must not be reimplemented as a country-code lookup, however tempting the table above makes it look:
+`OP` is not a country, and a future non-geographic authority would be silently given a wrong name. The list is the
+authority, not ISO 3166.

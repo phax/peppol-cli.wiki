@@ -131,7 +131,7 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   must render every item and report 347, and `--max-items` must make the page handler return `EContinue.BREAK` so the
   traversal stops early rather than fetching pages it will discard. A fixture with
   `total-result-count` above 1000 must produce an explicit "truncated by the server" statement rather than a silent
-  stop. Also assert `deleted` entities are filtered or flagged, never presented as live. Required failure cases: an
+  stop. Required failure cases: an
   empty query (HTTP 400 → exit 2), paging past the 1000-result cap (HTTP 400), and **HTTP 429 with
   `Retry-After: 2`** — the client surfaces this as `PDSearchRateLimitException` with `getRetryAfterSeconds ()`, so the test must prove the CLI backs off on that value rather than retrying
   immediately, because a bulk run that ignores it will get the user rate-limited in production.
