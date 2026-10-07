@@ -55,7 +55,7 @@ implementation. A future `peppol <other>-smp` area can be added without renaming
 
 There is deliberately **no** area for commands spanning SMP and SML. An SMP with an SML connection configured
 performs its own SML registration, so an SMP write is one operation rather than two — see the
-[Feature Catalogue](Feature-Catalogue#phoss-smp-write). The `sml` area is for managing the SML directly, which is
+[Feature Catalogue](Feature-Catalogue#phoss-smp--write). The `sml` area is for managing the SML directly, which is
 a different job from administering SMP content.
 
 ## Global options
