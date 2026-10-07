@@ -9,6 +9,7 @@
 
 **Design**
 - [Feature Catalogue](Feature-Catalogue)
+- [Requirements](Requirements)
 - [CLI Conventions](CLI-Conventions)
 - [Configuration](Configuration)
 - [Architecture](Architecture)

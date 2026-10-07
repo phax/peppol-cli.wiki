@@ -113,6 +113,7 @@ that the common case needs no user configuration at all.
 | Bulk concurrency | `peppol.cli.bulk.parallel.per.smp` (default `2`; values above `4` warn), `peppol.cli.bulk.parallel.dns`, `peppol.cli.bulk.parallel.directory`. Separate keys because the three target different things: per-participant SMP infrastructure, the caller's own resolver, and one shared Directory service. |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
 | Output | `peppol.cli.output.format`, `peppol.cli.output.color` |
+| Update check | `updatecheck.enabled` (default `true`), `updatecheck.url` (default `https://<host>/peppol-cli/latest.json`). Disabled also by `PEPPOL_NO_UPDATE_CHECK=1` or `DO_NOT_TRACK=1` in the environment. See [Requirements](Requirements#update-check) — UPD-02 and UPD-09. |
 
 Notes grounded in verified source:
 
@@ -192,6 +193,14 @@ peppol.cli.network = prod
 
 # Default output format for every command: text or json
 peppol.cli.output.format = text
+
+# --- Update check -----------------------------------------------------------
+# Checks at most once per 24h, runs concurrently with the command, 2s timeout,
+# fails silently, and writes only to stderr when stderr is a TTY. The request
+# carries nothing but the User-Agent - no identifiers of any kind.
+# Also disabled by PEPPOL_NO_UPDATE_CHECK=1 or DO_NOT_TRACK=1.
+updatecheck.enabled = true
+# updatecheck.url = https://<host>/peppol-cli/latest.json
 
 # --- Own key material -------------------------------------------------------
 # Required only for SML/SMP write operations and TLS client authentication.
