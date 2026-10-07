@@ -32,7 +32,6 @@ in its output which rule set it applied — so the two areas can never appear to
 | `sml` | SML queries and registrations | `peppol sml query`, `peppol sml register-smp` |
 | `smp` | SMP read, per Peppol SMP 1.4.0 | `peppol smp lookup`, `peppol smp can-receive` |
 | `phoss-smp` (alias `phosssmp`) | SMP administration via the phoss-SMP write API | `peppol phoss-smp create-participant`, `peppol phoss-smp set-endpoint` |
-| `participant` | Operations spanning SMP and SML | `peppol participant onboard`, `peppol participant offboard` |
 | `dir` | Peppol Directory | `peppol dir search`, `peppol dir businesscard` |
 | `cert` | Certificates and PKI | `peppol cert verify`, `peppol cert info` |
 | `endpoint` | Transport-level diagnostics | `peppol endpoint tls`, `peppol endpoint http` |
@@ -54,8 +53,10 @@ and would leave a user unable to tell which of two adjacent commands is portable
 information: `peppol smp …` works against any conformant SMP, `peppol phoss-smp …` targets a specific
 implementation. A future `peppol <other>-smp` area can be added without renaming anything.
 
-Commands that genuinely span both — onboarding a participant requires the SMP *and* the SML — live in the
-`participant` area rather than being arbitrarily filed under one of the two.
+There is deliberately **no** area for commands spanning SMP and SML. An SMP with an SML connection configured
+performs its own SML registration, so an SMP write is one operation rather than two — see the
+[Feature Catalogue](Feature-Catalogue#phoss-smp-write). The `sml` area is for managing the SML directly, which is
+a different job from administering SMP content.
 
 ## Global options
 

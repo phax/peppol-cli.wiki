@@ -118,12 +118,18 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   and offering `--dns-server` and `--no-dnssec`, not output reporting every participant as unregistered — this is
   now the first-run experience for affected users, so it deserves a test of its own. Also assert there is **no
   automatic fallback**: a validation failure must not be retried without DNSSEC.
+- **Business card versions.** One fixture per version — v1 (`…/businesscard/20160112/`), v2 (`…/20161123/`) and
+  v3 (`…/20180621/`). All three must parse; v1 and v2 must additionally produce the outdated-version warning at
+  **exit 0**, and v3 must produce none. This test is what guards the custom marshaller customizer: with the
+  library's default customizer the older versions parse silently, so a regression here would be invisible in
+  ordinary use.
 - **Directory.** The protocol layer belongs to `peppol-directory-searchclient`, so these tests cover the CLI's use of
   it, not the HTTP itself: inject a stub `HttpClientSettings` (the `PDSearchClient (URI, HttpClientSettings)`
   constructor exists for exactly this) or stub the endpoint, serving recorded result lists validated against the
   shipped `directory-search-result-list-v1.xsd`. Paging assertions should be
-  driven by the response's own metadata: given `total-result-count` = 347 with `result-page-count` = 20, `--all`
-  must make the expected number of requests and stop, and the reported summary must say 347. A fixture with
+  driven by the response's own metadata, with the traversal itself being `searchAllPages`'s job rather than ours: given `total-result-count` = 347 with `result-page-count` = 20, `--all`
+  must render every item and report 347, and `--max-items` must make the page handler return `EContinue.BREAK` so the
+  traversal stops early rather than fetching pages it will discard. A fixture with
   `total-result-count` above 1000 must produce an explicit "truncated by the server" statement rather than a silent
   stop. Also assert `deleted` entities are filtered or flagged, never presented as live. Required failure cases: an
   empty query (HTTP 400 → exit 2), paging past the 1000-result cap (HTTP 400), and **HTTP 429 with
