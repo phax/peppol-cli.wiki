@@ -17,6 +17,8 @@ the same code hidden inside `peppol-cli` helps nobody else.
 | 6 | **Migration key pattern is more permissive than the spec** | `CSMLDefault.MIGRATION_CODE_PATTERN` accepts `_` (underscore) as one of the required special characters. SML 1.3.0 §2.2 enumerates the permitted set explicitly — `@ # $ % ( ) [ ] { } * ^ - ! ~ \| + =` with ASCII codes — and underscore is not in it. So peppol-commons would accept a migration key that the spec does not permit, and an SML implementation validating strictly would reject it. | `peppol-commons`, a one-character fix. **Note the spec also contradicts itself**: §2.2 requires at least two special characters, while §3.2.6 describes the MigrationKey as "a string of characters and numbers only, with a maximum length of 24 characters". §2.2 is the detailed normative statement and is what peppol-commons implements. `> TODO(verify): worth raising with OpenPeppol so §3.2.6 is corrected.` |
 
 
+| 7 | **No list of Peppol Authority abbreviations** | A Seat ID's 2-character prefix identifies the responsible Peppol Authority (SPIS 1.0.0), but **no published list of those abbreviations exists**. So nothing can turn `PSE000055` into "Sweden" from an authoritative source, and every tool that shows a Seat ID shows an opaque prefix. | `peppol-commons`, as a curated list — the problem is not CLI-specific, and one collected list serves every consumer. Design notes at the end of this page. |
+
 ## Non-blocking findings worth fixing anyway
 
 Not `peppol-cli` requirements, but they will mislead whoever implements it.
@@ -163,3 +165,49 @@ the fourth or fifth private implementation. The helper is on the order of 150 li
 existing behaviour, and removes a recurring papercut for every CLI in the ecosystem.
 
 `> TODO(decide): ph-config, or ph-base as a general platform-directories helper that ph-config merely consumes? The directory resolution itself has nothing to do with configuration, so ph-base is arguably the more honest home.`
+
+## Proposal: a curated list of Peppol Authority abbreviations
+
+For gap #7. Small, but one property shapes the design: the list has **no authoritative upstream source**, so it
+will always be incomplete and must never behave as though it were exhaustive.
+
+### Shape
+
+A generated enum would be wrong, since there is nothing to generate from. A hand-maintained enum in `peppol-id`
+alongside `SPIDHelper`, which already owns Seat ID handling, fits better — `EPeppolAuthority implements IHasID
+<String>`, one entry per known authority carrying the 2-character ID and the authority name, with the usual
+`getFromIDOrNull`. Plus a convenience on `SPIDHelper`, `getAuthorityFromSeatID (String)`, so callers need not slice
+the prefix themselves.
+
+### Seed values
+
+Collected informally and **not verified against any published source**. They should be reviewed before the list is
+published, and the javadoc should record where each came from.
+
+| Prefix | Authority |
+|--------|-----------|
+| `OP` | OpenPeppol |
+| `AE` | United Arab Emirates |
+| `AU` | Australia |
+| `DE` | Germany |
+| `JP` | Japan |
+| `NO` | Norway |
+| `NZ` | New Zealand |
+| `OM` | Oman |
+| `SG` | Singapore |
+| `SK` | Slovakia |
+
+Every prefix except `OP` coincides with an ISO 3166-1 alpha-2 country code. That is a coincidence **worth not
+relying on**: the prefix identifies an authority, not a country, and `OP` is the standing proof. Deriving names from
+a country-code table instead of this list would be wrong for OpenPeppol and would silently invent names for any
+future non-geographic authority.
+
+### Unknown prefixes must stay valid
+
+The important consequence. An unknown prefix means "an authority this list does not know yet", **not** an invalid
+Seat ID:
+
+- `isValidSeatID` must keep matching on the format alone and never against this list, so a Seat ID from a newly
+  onboarded authority still validates.
+- A lookup that misses returns `null`, and the CLI shows the raw prefix rather than an error or a guess.
+- `> TODO(decide): should an unknown prefix produce a note such as "authority NN is not in this build's list" — honest about the gap and a prompt to report it — or stay silent, to avoid noise on a perfectly valid identifier?`

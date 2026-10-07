@@ -125,7 +125,7 @@ Notes grounded in verified source:
   `EPeppolNetwork.TEST` and `EPeppolNetwork.PRODUCTION` each pair a Directory URL with an `ESML` entry, and `ESML`
   carries the DNS zone, the management service URL and a "requires client certificate" flag. `--network test|prod`
   should map straight onto `EPeppolNetwork`, so the values track the library rather than this wiki.
-  The values below are quoted from `ESML` and `EPeppolNetwork` in peppol-commons 13.0.1-SNAPSHOT for review only:
+  The values below are quoted from `ESML` and `EPeppolNetwork` in peppol-commons for review only:
 
   | Network | SML DNS zone | SML management URL | Directory URL |
   |---------|--------------|--------------------|---------------|

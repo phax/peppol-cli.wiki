@@ -31,27 +31,13 @@ The tool is deliberately a thin command line layer over existing libraries. Veri
 | SML management (SOAP 1.1, mTLS) | `peppol-commons` → `peppol-sml-client`. Note SML 1.3.0 §4.2.2/§4.3.2: every SML call needs a client certificate issued under the Peppol root CA, so this whole area is unusable without configured key material — which is why it sits in M3 and why `peppol config validate` should check the keystore loads before a write is attempted. |
 | Business cards | `peppol-commons` → `peppol-directory-businesscard` (data model v1/v2/v3) |
 | Directory indexing | `com.helger.peppol.directory:peppol-directory-client` **1.0.0** (`PDClient`) — mTLS, indexer interface |
-| Directory search | `com.helger.peppol.directory:peppol-directory-searchclient` **1.0.1** (`searchAllPages`; 1.0.0 for single-page only) — `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException`. No `ph-config` or key store dependency, since the search API is public |
+| Directory search | `com.helger.peppol.directory:peppol-directory-searchclient` — `PDSearchClient` incl. `searchAllPages`, `PDSearchClient`, `PDSearchQuery`, `PDSearchRateLimitException`. No `ph-config` or key store dependency, since the search API is public |
 | Directory search model | `com.helger.peppol.directory:peppol-directory-searchapi` **1.0.0** — `PDResultListMarshaller`, `EPDSearchAPIField`, `CPDSearchAPI`, and the JAXB types `ResultListType` / `MatchType` / `EntityType` in `com.helger.pd.searchapi.v1`; depends only on `ph-xml`/`ph-jaxb` |
 | MLS / SBDH | `peppol-commons` → `peppol-mls`, `peppol-sbdh`. Not `peppol-mlr` — MLR is end of life, see [Rejected features](Feature-Catalogue#rejected-features) |
-| Phorm validation | `com.helger:phorm-client` (`PhormClient`, `PhormValidationResult`) — currently 1.0.0-SNAPSHOT |
+| Phorm validation | `com.helger:phorm-client` (`PhormClient`, `PhormValidationResult`) |
 | VESID parsing | `ph-diver` (`DVRCoordinate`) |
 | Local document type detection | `ddd-model` (`DocumentDetailsDeterminator`, `DocumentDetails`) — a compile dependency of `phorm-client`, so available either way |
 | Validation report model | `phive-result` — resolved: this is the artifactId, confirmed as a compile dependency of `phorm-client` |
-
-**Unreleased dependencies, as of writing.** A release gate rather than a design problem, but worth tracking
-explicitly: `phorm-client` 1.0.0-SNAPSHOT (all Phorm validation), `peppol-commons` 13.2.0-SNAPSHOT (DNSSEC
-validation, and the public `EBusinessCardVersion.LATEST`), `ph-web` 11.4.7-SNAPSHOT (DNSSEC) and
-`peppol-directory-client` 1.0.1-SNAPSHOT (`searchAllPages`, so Directory `--all` only — 1.0.0 covers single-page
-search). `ph-nss` 1.0.0 and `peppol-directory-client` 1.0.0 are released. Worth tracking explicitly so the first release is not blocked
-by a surprise.
-| Configuration | `ph-commons` → `ph-config` (see [Configuration](Configuration)) |
-| HTTP | `ph-httpclient` |
-| CSV for bulk | `ph-commons` → `ph-csv` |
-| JSON output | `ph-commons` → `ph-json` |
-| Keystores, certificates, revocation | `ph-security`, and `ph-bc` where BouncyCastle is needed for CSR generation |
-| Mozilla NSS root list, for the TLS policy check | `com.helger:ph-nss` **1.0.0** — `MozillaNSSTrustStore`, a PKCS#12 trust store of the Mozilla NSS pre-loaded roots (currently NSS v2.90). Lets the TLS check use the list the Peppol Policy for Transport Security actually names, rather than the JDK default |
-| Collections, strings, everything else | `ph-commons` |
 
 Only add a dependency outside this set when nothing in it does the job. In particular: no second HTTP client, no
 second JSON library, no second collections library.

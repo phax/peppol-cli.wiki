@@ -41,7 +41,7 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 | Directory | `peppol dir search` via the released `peppol-directory-searchclient` 1.0.0, `peppol dir businesscard` (fetched from the participant's SMP), and `dir index` / `unindex` / `indexed` via `peppol-directory-client`. No Directory protocol code in this project. |
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
 | Registration conformance checks | Now concretely specifiable from the specs: U-NAPTR URI rules (https only, no userinfo, no query/fragment), the SMP port-443 and TLS requirement, the signature algorithm profile, and the redirect certificate cross-check. These turn "it seems to work" into a pass/fail verdict and are cheap once the read path exists. |
-| Phorm validation | `peppol validate file` / `detect` / `vesids` via the published `phorm-client`. Blocked only on a released (non-SNAPSHOT) `phorm-client`. |
+| Phorm validation | `peppol validate file` / `detect` / `vesids` via `phorm-client`. |
 | Deprecation flagging | Straightforward — the three-valued state comes from the enums. Note `codelist diff` and `codelist update` are **rejected**, so code lists are refreshed by upgrading the tool. |
 | Test tier T4 | Live read-only tests against the test network, nightly. |
 
