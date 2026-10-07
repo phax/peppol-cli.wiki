@@ -133,7 +133,10 @@ That makes the portability boundary visible instead of documented-in-a-footnote,
 `peppol <other>-smp` area without renaming anything. Other implementations that happen to expose the same API are
 likely to work, but the tool promises nothing about them.
 
-Remaining detail: `> TODO(decide): the area spelling — phoss-smp or phosssmp — and whether the tool should detect an incompatible SMP up front rather than failing part-way through.`
+Both resolved. The area is spelled **`phoss-smp`**, with **`phosssmp`** accepted as an alias. And the tool does
+detect an incompatible SMP up front, via the `/smp-status` preflight — chiefly the
+`smp.writable-rest-api.enabled` field — while treating an absent status response as inconclusive rather than
+negative. Both are recorded in the [Feature Catalogue](Feature-Catalogue).
 
 ## 11. Additional questions raised while writing this wiki
 

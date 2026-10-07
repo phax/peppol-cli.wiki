@@ -31,7 +31,7 @@ in its output which rule set it applied — so the two areas can never appear to
 | `dns` | Hash calculation and the DNS resolution chain | `peppol dns hash`, `peppol dns resolve` |
 | `sml` | SML queries and registrations | `peppol sml query`, `peppol sml register-smp` |
 | `smp` | SMP read, per Peppol SMP 1.4.0 | `peppol smp lookup`, `peppol smp can-receive` |
-| `phoss-smp` | SMP administration via the phoss-SMP write API | `peppol phoss-smp create-participant`, `peppol phoss-smp set-endpoint` |
+| `phoss-smp` (alias `phosssmp`) | SMP administration via the phoss-SMP write API | `peppol phoss-smp create-participant`, `peppol phoss-smp set-endpoint` |
 | `participant` | Operations spanning SMP and SML | `peppol participant onboard`, `peppol participant offboard` |
 | `dir` | Peppol Directory | `peppol dir search`, `peppol dir businesscard` |
 | `cert` | Certificates and PKI | `peppol cert verify`, `peppol cert info` |
@@ -308,6 +308,11 @@ And the lessons learned from their rough edges, stated as rules:
 - **Colour and progress only for a TTY.** Detected automatically, overridable with `--no-color`, and never
   present in `--output json`.
 - **One canonical name per option.** No aliases that drift apart; `--help` shows exactly one spelling.
+  This governs *options*. The one **area** alias — `phosssmp` for `phoss-smp` — is a deliberate exception on
+  different grounds: it exists because a triple `s` is easy to mistype in either direction, both spellings dispatch
+  to exactly the same commands so there is nothing to drift, and only the canonical `phoss-smp` appears in help
+  output and shell completion. An alias is acceptable when it removes a guess; it is not acceptable when it creates
+  one.
 - **Errors say what to do next.** "No SML record found for 0088:... on the test network — is the participant
   registered on prod instead?" beats a bare stack trace, and the remediation hint belongs on stderr.
 

@@ -63,6 +63,18 @@ Taken from the specs' own normative reference sections, so these names and versi
 | **Peppol Transport / AS4 profile** | Only for the transport profile identifier values and the TLS requirements on AP endpoints. Not needed for any planned feature beyond reporting. |
 | **Peppol MLS specification** | See [Open Questions](Open-Questions) #4. |
 
+## Confirmed absent
+
+Worth recording, because "we could not find it" and "it does not exist" are different statements and only the
+second one closes a question.
+
+- **There is no OpenPeppol specification for the SMP write API.** Peppol SMP 1.4.0 §3 says so for itself ("does not
+  specify interfaces for creating, updating, deleting and managing Service Metadata"), and no separate document
+  standardises one. The write API `peppol-smp-client` speaks is the phoss-SMP one, which is why those commands live
+  in their own `phoss-smp` area — see [ADR](Decisions) context and the [Feature Catalogue](Feature-Catalogue).
+- **The Peppol Policy for Transport Security states no minimum TLS version.** It mandates an SSL Labs grade of at
+  least A, from which TLS 1.2 follows, rather than naming a version.
+
 ## XML namespaces
 
 Verified from both specs; useful when the CLI has to produce or read these documents.
