@@ -62,6 +62,9 @@ Straightforward, and most of the correctness lives here because most of the logi
   must produce the distinct answer — registered, document type supported, but not over that profile, listing what
   it does publish — rather than a bare "cannot receive". Also assert the default is the active Peppol AS4 profile
   when `--transport-profile` is omitted.
+- **SMP import results render per participant.** An `importResult` fixture mixing success, warning and error actions
+  must produce a per-row table keyed by `participantID`, and the exit code must come from the **highest** error level
+  present rather than from the HTTP status. Parse the **XML** form, since that is the only one the server emits.
 - **Batch SML failures leave state unchanged.** A `DeleteList` fixture containing one unknown identifier must report
   that nothing was deleted — not "partially applied" and not a per-row table — and must reproduce the fault message
   verbatim. Assert the CLI does **not** parse that message for identifiers, since it is implementation text: the test
