@@ -62,6 +62,15 @@ Straightforward, and most of the correctness lives here because most of the logi
   must produce the distinct answer — registered, document type supported, but not over that profile, listing what
   it does publish — rather than a bare "cannot receive". Also assert the default is the active Peppol AS4 profile
   when `--transport-profile` is omitted.
+- **Exactly one valid endpoint.** Three fixtures: one matching endpoint (the answer), zero (cannot receive), and
+  **two with overlapping validity windows for the same transport profile** — which must be an error listing both,
+  never a silent pick. The last one is the important case, because the library returns the first match without
+  complaint, so a CLI that trusts it would report a confident answer about a broken registration. Also assert the
+  duplicate process ID and duplicate transport profile cases are reported as findings rather than only logged.
+- **One selection path, asserted across both commands.** `smp can-receive` and `cert of-endpoint` must agree on
+  every fixture: same endpoint chosen, same `--at` and `--transport-profile` behaviour, same distinct answers when
+  selection yields nothing. Run the selection fixtures through both and compare, so a divergence fails a test rather
+  than surfacing as two commands contradicting each other in the field.
 - **Code lists.** Counts and spot checks per kind, and the three-valued state (`active`/`deprecated`/`removed`)
   surfacing correctly. **Do not assert that the per-kind `CODE_LIST_VERSION` values match each other** — each code
   list is versioned independently, so they are legitimately allowed to differ and such a test would fail for a
@@ -112,8 +121,7 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
 - **DNSSEC.** All four `EDnsSecValidationStatus` values need a case, because they map to different behaviour:
   `NOT_VALIDATED` (only reachable via `--no-dnssec`, since validation is on by default), `SECURE` (the expected result, since both SML zones are
   signed), `INSECURE` → reported as an **anomaly** at exit 0, because a provably-unsigned answer from a
-  known-signed zone means something is interfering, and `BOGUS` → a prominent security finding with a non-zero
-  exit. Two further cases: a validated `NXDOMAIN` must be reported as *provably* not registered (exit 3) rather
+  known-signed zone means something is interfering, and `BOGUS` → a prominent security finding at **exit 4**. Two further cases: a validated `NXDOMAIN` must be reported as *provably* not registered (exit 3) rather
   than as a failed lookup; and the **resolver that strips DNSSEC records** must produce output blaming the resolver
   and offering `--dns-server` and `--no-dnssec`, not output reporting every participant as unregistered — this is
   now the first-run experience for affected users, so it deserves a test of its own. Also assert there is **no
@@ -141,6 +149,11 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   blocker). Each must be reported as the specific policy it breaks, not as a generic handshake failure. Two negative
   assertions matter as much as the positive ones: the output must **not** claim an SSL Labs grade, and the test must
   prove **no request is made to SSL Labs** — the URL is printed, not called.
+- **Revocation modes.** One case per `ERevocationCheckMode` value, asserting which sources were actually consulted —
+  `ocsp` must not fall back to CRL, `crl` must not consult OCSP, and `none` must make no network request at all. Two
+  further assertions matter more than the happy paths: a **soft-failed** pass must be reported as soft-failed rather
+  than as a pass, and `--no-cache` must bypass the 6-hour result cache, since a stale "not revoked" is the worst
+  answer this command can give.
 - **Certificates.** A small, committed test PKI — self-signed root, intermediate, leaf — so chain validation,
   expiry and revocation handling can be tested deterministically. Includes an already-expired leaf and a
   not-yet-valid leaf, generated at fixed dates rather than relative to "now".

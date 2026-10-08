@@ -118,6 +118,7 @@ them non-negotiable:
 | SML `badRequestFault` | SML 1.3.0 §3.1.4.3 — "the operation request was incorrect in some way" | 2 |
 | SML `internalErrorFault` | SML 1.3.0 §3.1.4.4 | 5 |
 | Phorm HTTP 403 | Verified in its source (`X-Token` mismatch) | 7 |
+| DNSSEC validation `BOGUS` | A response was received and failed validation | 4 |
 
 Rules:
 - "Not found" (3) and "found but invalid" (4) are deliberately different. `peppol smp can-receive` returning 3
@@ -132,9 +133,12 @@ Rules:
   - A deprecated participant scheme or document type → **exit 0** with a warning, by the same rule.
     `> TODO(decide): confirm this reading for deprecation specifically — it follows from the cert expiry decision, but deprecated identifiers are arguably a stronger signal than a looming expiry.`
 - Because warnings are invisible to `$?`, they must be visible elsewhere: every warning carries a stable machine
-  code in `messages[]` under `--output json`, so a pipeline that *wants* to act on one can. A future
-  `--fail-on-warn` would let a job opt into treating warnings as failures without changing the default meaning of
-  any exit code.
+  code in `messages[]` under `--output json`, so a pipeline that *wants* to act on one can.
+- Where a warning genuinely needs to gate a build, the opt-in is **command-specific and expressive** rather than a
+  blanket `--fail-on-warn`. `peppol cert expiry --fail-below <duration>` is the model: the threshold is the
+  requirement, and a boolean could not carry it. A global flag would also lump unrelated advisory warnings — a
+  deprecated scheme, an outdated business card version — into the same gate as a certificate that is about to take
+  a participant off the network, which are not comparable consequences.
 
 ## JSON output is a stable contract
 
@@ -314,6 +318,11 @@ And the lessons learned from their rough edges, stated as rules:
   to exactly the same commands so there is nothing to drift, and only the canonical `phoss-smp` appears in help
   output and shell completion. An alias is acceptable when it removes a guess; it is not acceptable when it creates
   one.
+- **The same operation may appear in two areas** when users genuinely arrive at it from two directions —
+  `peppol cert seat-id` and `peppol spid from-cert` are the one case, since "I have a certificate, what is its Seat
+  ID?" and "I need the Main ID, where does it come from?" are different starting points. The condition is strict:
+  one implementation, identical output and exit codes, and the same test fixtures run through both entry points. Two
+  commands that can drift apart are worse than one command filed in the less obvious place.
 - **Errors say what to do next.** "No SML record found for 0088:... on the test network — is the participant
   registered on prod instead?" beats a bare stack trace, and the remediation hint belongs on stderr.
 

@@ -104,12 +104,14 @@ that the common case needs no user configuration at all.
 | Network profile | `peppol.cli.network.<net>.sml.zone`, `.sml.management.url`, `.directory.url`, `.truststore.path`, `.truststore.password`. Defaults come from `peppol-commons`: the **SMP trust store** (`PeppolTrustStores.Config2025.TRUSTSTORE_SMP_PRODUCTION` / `TRUSTSTORE_SMP_TEST`) is used for SMP, SML and Directory connections alike — one current G3/PKCS12 trust store rather than several. These keys exist only to override it. |
 | Own key material | `peppol.cli.keystore.path`, `.type`, `.password`, `.key.alias`, `.key.password` — used for SML/SMP write operations and TLS client authentication |
 | Truststore override | `peppol.cli.truststore.path`, `.type`, `.password` |
+| CSR generation | `peppol.cli.csr.format` (default `both`), `peppol.cli.csr.generation` (default `g3`) |
+| Revocation checking | `peppol.cli.revocation.mode` (default `crl-before-ocsp`, matching `CertificateRevocationCheckerDefaults`), `peppol.cli.revocation.soft.fail` (default `false`), `peppol.cli.revocation.cache.enabled` (default `true`), `peppol.cli.revocation.cache.duration` (default `6h`) |
 | phoss-SMP write | `peppol.cli.phoss.smp.url`, `.auth.type`, `.username`, `.password`. `> TODO(decide): keep the neutral peppol.cli.smp.* key names, or rename to match the phoss-smp area? Renaming is clearer but the keys also configure nothing else, so it may be needless churn.` |
 | Phorm | `peppol.cli.phorm.url`, `peppol.cli.phorm.token` |
 | Directory | `peppol.cli.directory.url` (defaults from the network profile). Indexing additionally needs a client certificate — reuse `peppol.cli.keystore.*` rather than introducing a second keystore, unless a separate Directory certificate is genuinely required. `> TODO(verify): whether the Directory indexer accepts the same SMP certificate used for SML operations.` |
 | Cache | `peppol.cli.cache.dir`, `peppol.cli.cache.enabled`, `peppol.cli.codelist.ttl` |
 | HTTP | `peppol.cli.http.connect.timeout` (default `10s`), `peppol.cli.http.read.timeout` (default `2m`), `peppol.cli.http.retries` |
-| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled`, `peppol.cli.dns.dnssec.enabled` (**default `true`** — deliberately overriding the library default of `false`, see [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default)), `peppol.cli.dns.dnssec.key.cache.ttl` (library default 1 hour) |
+| DNS | `peppol.cli.dns.timeout` (default `5s`, matching `DNSConfig.DEFAULT_RESOLVER_TIMEOUT`), `peppol.cli.dns.servers` (override the system resolvers), `peppol.cli.dns.cache.enabled`, `peppol.cli.dns.dnssec.enabled` (**default `true`** — deliberately overriding the library default of `false`, see [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default)), `peppol.cli.dns.dnssec.key.cache.ttl` (library default 1 hour, which matches the observed 36–60 minute DNSKEY TTLs on the chain) |
 | Bulk concurrency | `peppol.cli.bulk.parallel.per.smp` (default `2`; values above `4` warn), `peppol.cli.bulk.parallel.dns`, `peppol.cli.bulk.parallel.directory`. Separate keys because the three target different things: per-participant SMP infrastructure, the caller's own resolver, and one shared Directory service. |
 | Proxy | `peppol.cli.proxy.host`, `.port`, `.username`, `.password`, `.nonproxyhosts` |
 | Output | `peppol.cli.output.format`, `peppol.cli.output.color` |
@@ -291,4 +293,4 @@ peppol.cli.phorm.token = <your Phorm X-Token value>
 | `peppol config show` | Print every effective setting with its source; secrets masked. |
 | `peppol config get <key>` / `set <key> <value>` | Read or write a single key without an editor. |
 | `peppol config path` | Print the resolved file locations, useful when discovery picked an unexpected file. |
-| `peppol config validate` | Check the config for unknown keys, unreadable keystores and bad permissions. |
+| `peppol config validate` | Check the config for unknown keys, unreadable keystores and bad permissions, and probe whether the configured resolver returns DNSSEC-authenticated data. The resolver probe is the one network request any `config` command makes, and it happens only here — never implicitly. |
