@@ -17,6 +17,7 @@ Status values: `proposed` · `accepted` · `deferred` · `rejected` · `supersed
 | [ADR-007](Decisions#adr-007-peppol-only-no-other-networks) | Peppol only, no other networks | accepted |
 | [ADR-008](Decisions#adr-008-apache-license-20) | Apache License 2.0 | accepted |
 | [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default) | DNSSEC validation on by default | accepted |
+| [ADR-010](Decisions#adr-010-the-local-nss-trust-list-may-only-be-newer) | The local NSS trust list may only be newer | accepted |
 
 ---
 
@@ -258,5 +259,48 @@ fails; it never falls back to an unvalidated lookup.
   `DnsSecHelper.DEFAULT_KEY_CACHE_MAX_TTL` is one hour.
 - If OpenPeppol ever unsigned a zone, the default would need revisiting; an `INSECURE` result would surface that
   immediately rather than silently.
+
+**Status.** accepted
+
+## ADR-010: The local NSS trust list may only be newer
+
+**Context.** POLICY 1 of the Peppol Policy for Transport Security 1.1.0 requires a TLS certificate to chain to a
+root in "the latest version" of the Mozilla NSS list. `ph-nss` ships that list as a bundled PKCS#12, which begins
+ageing the day the tool is released — and the upstream list moves often, by observation within weeks. So there
+has to be a way to use a newer list without rebuilding, which means the tool loads trust data from a location a
+user can write to.
+
+Loading is not the problem: `KeyStoreHelper` chains `FileSystemResourceProvider` ahead of
+`ClassPathResourceProvider`, so the existing `TrustStoreDescriptor` builder accepts a filesystem path exactly as
+it accepts `MozillaNSSTrustStore.TRUSTSTORE_CLASSPATH`. The problem is that "a file the user can drop in" and
+"the set of roots this tool trusts" are now the same thing.
+
+This is deliberately different from the code list decision ([Open Questions](Open-Questions) #5: bundled only,
+updated by upgrading the tool), and the difference is physical rather than a change of mind. Code list data lives
+in generated Java enums, so there is no runtime artefact to replace — an override would mean shipping a parser
+and a second code path for data that has none. The NSS list is a PKCS#12 loaded through a path, so an override
+costs one resolution step. Where the data format allows it and the data ages faster than the release cycle,
+overriding is worth the rules it needs; where it does not, it is not.
+
+**Decision.** The effective list is chosen **by version, not by precedence**. A list discovered at
+`<cache-dir>/nss/mozilla-nss-root-certs.p12` is used only if its version is strictly higher than the bundled
+list's; equal or lower, and the bundle is used. The bundled list is a floor. A file named explicitly with
+`--nss-truststore` or `peppol.cli.tls.nss.file` is used as given, with a warning when it is older, because that
+is an instruction rather than a discovery. Versions compare numerically via `com.helger.base.version.Version`,
+never as strings.
+
+**Consequences.**
+- Trust data can be upgraded locally but never downgraded. This is the whole point: an old list's real hazard is
+  not the new root it lacks — that fails visibly — but the distrusted root it still carries, which fails
+  silently, in the direction of accepting something it should not.
+- A dropped file cannot quietly weaken the tool. Without the floor, "newest wins" would make a trust downgrade a
+  file copy away in a directory that every process running as the user can write.
+- The comparison needs a version on both sides, which `ph-nss` does not currently expose. [Library gap 8](Library-Gaps)
+  moves from cosmetic to blocking, and a local list without a parseable sidecar is not a candidate at all.
+- Every report that depends on the list — the TLS policy check, the six-month staleness warning, the update
+  check's NSS remark, `peppol config show` — must name the **effective** list and its source, since two machines
+  can now disagree with no visible cause.
+- A corrupt or stale file in a cache directory degrades to the bundle with a warning rather than failing the
+  command. The fallback is to the safer input, so there is no reason to make it fatal.
 
 **Status.** accepted

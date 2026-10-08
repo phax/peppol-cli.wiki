@@ -162,6 +162,18 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   produces no warning and seven months old does, that the warning appears only on the TLS check and not on unrelated
   commands, and that the exit code is unchanged either way. Tested against an injected date, never against the real
   bundled one, or the test would start failing six months after it was written.
+- **NSS trust list resolution.** The version gate decides which roots the tool trusts, so it needs its own tests
+  rather than being exercised incidentally. With a temporary cache directory and synthetic sidecars: a local list
+  **newer** than the bundle is used; **equal** and **older** ones are ignored in favour of the bundle; and the
+  reason is reported in each case. The numeric comparison needs an explicit case — a local `2.100` against a
+  bundled `2.90` **must** be selected, which is precisely the pair a string comparison gets wrong and the one a
+  test written only with single-digit minors would never catch. Then the rejection paths, all of which must fall
+  back to the bundle with a warning and an unchanged exit code: no sidecar, unparseable `version`, `sha256`
+  mismatch against the PKCS#12, a PKCS#12 that will not open with the expected password, and an empty trust store.
+  Finally the instruction path: a file named with `--nss-truststore` is used even when older, and the same broken
+  files named explicitly are **errors** rather than warnings. Two assertions guard the reporting: the output names
+  the source it used in every one of these cases, and no test asserts against the real bundled version, or the
+  suite will need editing on each `ph-nss` upgrade.
 - **SSL Labs link, never a call.** Assert the emitted URL carries the correct host extracted from the endpoint URL
   **and `hideResults=on`** — a missing suppression parameter would publish a customer's configuration, so it is worth
   an explicit assertion rather than trusting the string template. Also assert that **no request is made to

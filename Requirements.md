@@ -79,11 +79,19 @@ note of UPD-S-04 should state, because it is what a reader actually wants to kno
 
 Worth stating what these do and do not buy, because the obvious reading overstates them.
 
-**What they add: a better reason, not a new remedy.** The NSS list is compiled into the binary, so it cannot be
-updated independently of the tool. Learning that the current list is `2.93` while this build carries `2.90`
-therefore leads to exactly the action the update check already recommends — upgrade. The gain is that
-"upgrade: your trust data is three versions behind" is a materially more persuasive message than "upgrade: a newer
-version exists", and it lets a user judge whether the lag matters to them.
+**What they add: a better reason, and a second remedy.** Learning that the latest release carries `2.93` while
+this build carries `2.90` sharpens the recommendation considerably — "upgrade: your trust data is three versions
+behind" is materially more persuasive than "upgrade: a newer version exists", and it lets a user judge whether
+the lag matters to them. It also no longer leads only to an upgrade: because the trust list can be
+[overridden locally when the local copy is newer](Feature-Catalogue#endpoint-diagnostics), a user who cannot
+upgrade right away has a second way out. Both are worth naming in the notice.
+
+**Compare against the effective list.** UPD-14 says "the running build's own list"; with a local override in play
+that means the list the CLI actually **resolved**, which is not necessarily the compiled-in bundle. A user who has
+provisioned `2.95` locally while the latest release bundles `2.93` is not behind at all, and the remark has to be
+suppressed rather than inverted. The notice should also name the source it compared, for the same reason the TLS
+check does — otherwise "your trust data is behind" is unactionable advice about a file the user may not know is
+being used.
 
 **Why they cannot replace the local check.** The update check is disabled by any of three switches (UPD-09), and is
 skipped entirely when offline. A user who has opted out would then get no staleness signal at all. So the local
