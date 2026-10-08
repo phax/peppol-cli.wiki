@@ -42,6 +42,7 @@ Turns the tool from a lookup client into a diagnostic one. The theme is *why doe
 | Endpoint diagnostics | `peppol endpoint tls`, `peppol endpoint http`. No AS4. |
 | Registration conformance checks | Now concretely specifiable from the specs: U-NAPTR URI rules (https only, no userinfo, no query/fragment), the SMP port-443 and TLS requirement, the signature algorithm profile, and the redirect certificate cross-check. These turn "it seems to work" into a pass/fail verdict and are cheap once the read path exists. |
 | Phorm validation | `peppol validate file` / `detect` / `vesids` via `phorm-client`. |
+| MLS and SBDH | `peppol mls parse`, `peppol mls validate` and `peppol sbdh parse`. Entirely offline, so nothing here waits on network access or credentials — placed in M2 because the theme is diagnosing a message, not looking one up. |
 | Deprecation flagging | Straightforward — the three-valued state comes from the enums. Note `codelist diff` and `codelist update` are **rejected**, so code lists are refreshed by upgrading the tool. |
 | Test tier T4 | Live read-only tests against the test network, nightly. |
 
@@ -80,6 +81,6 @@ Deliberately unscheduled; each needs its own decision first.
 
 | Item | Blocked on |
 |------|-----------|
-| MLS generation | Whether generating (as opposed to parsing) belongs in this tool — [Open Questions](Open-Questions) #4. Parsing itself is a candidate for M2/M3 once the area is agreed. |
+| MLS generation | **Deferred** — no present need, and a CLI emitting a statement about someone else's message traffic is the wrong default. Parsing and validating are accepted and scheduled for M2. See [Open Questions](Open-Questions) #4. |
 | GraalVM native image | [Open Questions](Open-Questions) #1. |
 | Package manager distribution | Homebrew, Scoop, distro packages — depends on the packaging outcome in [Architecture](Architecture). |

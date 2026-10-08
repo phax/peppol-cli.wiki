@@ -38,18 +38,19 @@ See [ADR-006](Decisions#adr-006-picocli-as-the-cli-framework). Consistent with `
 
 Remaining detail: pin the version locally or inherit it from a shared parent POM property.
 
-## 4. MLS: parse only, or generate too?
+## 4. MLS: parse only, or generate too? — **resolved: parse only, generation deferred**
 
-Parsing and pretty-printing an MLS response is clearly useful for diagnostics and is low-risk.
+Parsing and validating an MLS response is useful for diagnostics and low-risk, so `peppol mls parse` and
+`peppol mls validate` are accepted.
 
 Generating one is a different matter: an MLS response is a statement made by a receiving party about a message
 it processed. A CLI that can emit one invites hand-crafted statuses being sent outside the AP that actually
 handled the message, which is a correctness and accountability problem rather than a convenience.
 
-Options: (a) parse only, (b) parse plus generate behind an explicit "for testing" flag, (c) parse plus full
-generation. Current inclination is (a), with (b) as a compromise if there is real demand from implementers
-testing their own MLS handling.
-`> TODO(verify): the exact MLS specification name and version, and whether generation has a legitimate stand-alone use case in practice`
+**Decision:** parse only. `peppol mls generate` is `deferred` — there is no present need for it. The builders
+(`PeppolMLSBuilder` and friends) are in place, so it can be reconsidered cheaply if implementers testing their
+own MLS handling ask for it, most likely behind an explicit "for testing" flag.
+`> TODO(verify): the exact MLS specification name and version`
 
 ## 5. Code list cache update strategy — **resolved: bundled only**
 

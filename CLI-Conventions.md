@@ -35,9 +35,10 @@ in its output which rule set it applied — so the two areas can never appear to
 | `dir` | Peppol Directory | `peppol dir search`, `peppol dir businesscard` |
 | `cert` | Certificates and PKI | `peppol cert verify`, `peppol cert info` |
 | `endpoint` | Transport-level diagnostics | `peppol endpoint tls`, `peppol endpoint http` |
-| `codelist` | Code list browsing and diffing | `peppol codelist search`, `peppol codelist diff` |
+| `codelist` | Code list browsing | `peppol codelist list`, `peppol codelist search` |
 | `validate` | Document validation via Phorm | `peppol validate file` |
-| `mls` | Message Level Status handling | `peppol mls parse` |
+| `mls` | Message Level Status handling | `peppol mls parse`, `peppol mls validate` |
+| `sbdh` | Business message envelope inspection | `peppol sbdh parse` |
 | `bulk` | Run a lookup over many participants | `peppol bulk lookup` |
 
 Supporting commands: `peppol help [area [action]]`, `peppol version`, `peppol completion <shell>`, `peppol config show`.

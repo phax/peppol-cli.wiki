@@ -61,7 +61,8 @@ Taken from the specs' own normative reference sections, so these names and versi
 | **Peppol PKI / certificate documentation** | The CSR subject DN and required attributes. The Seat ID question is settled (it is the certificate Subject CN) and so is the CA generation naming (G2 = `Config2018`, G3 = `Config2025`, G3 being current and the only one supported). |
 | **Peppol Directory specification** (if one exists) | The search API surface and the business card retrieval URL are now known from the `phoss-directory` implementation, so nothing is blocked. Still worth confirming whether an OpenPeppol specification defines the business card format and the `businesscard/` SMP resource, since neither appears in Peppol SMP 1.4.0. `> TODO(verify): does a published Peppol Directory / business card specification exist?` |
 | **Peppol Transport / AS4 profile** | Only for the transport profile identifier values and the TLS requirements on AP endpoints. Not needed for any planned feature beyond reporting. |
-| **Peppol MLS specification** | See [Open Questions](Open-Questions) #4. |
+| **Peppol MLS specification** | Only the specification's exact name and version are still open — the scope question is settled (parse and validate, no generation; see [Open Questions](Open-Questions) #4). |
+| **Peppol Business Message Envelope 2.0** | The envelope constraints behind [`peppol sbdh parse`](Feature-Catalogue#sbdh). `PeppolSBDHData` states in its own documentation that it maps to this specification's requirements, and `PeppolSBDHDataReader` enforces them, so nothing is blocked — but the document itself has not been read for this wiki. Note the XSD bundled in `peppol-sbdh` for the binary and text payload wrappers is the older `PEPPOL-EDN-Business-Message-Envelope-1.2-2019-02-01.xsd`; the two version numbers are not a contradiction, they cover different things. |
 
 ## Behaviour established from implementations
 
