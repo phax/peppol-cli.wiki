@@ -258,6 +258,18 @@ Result sets that can be large (Directory search, service group listings, bulk op
 In `--output json` a truncated result is marked as such in the envelope, so a CI consumer can tell "10 results"
 from "the first 10 of many".
 
+### Batch calls versus `bulk`
+
+Where a remote API offers its own batch operation, the two forms are kept separate rather than merged behind a flag:
+
+- **The area command with `--from <file>`** issues the API's *own* batch call — one request, and only the detail that
+  call returns. For the SML's `CreateList()` and `DeleteList()` that is nothing per identifier at all.
+- **`peppol bulk <operation> <file>`** issues one call per row and reports one result per row.
+
+Which command the user types therefore states what they are asking for, and what it will cost. That is a better
+place for the trade-off than a flag such as `--isolate-failures`, which would have hidden an N-fold change in
+request count inside an option.
+
 **One documented exception: `peppol sml participant`.** There, fetching everything is a separate action —
 `listall` — rather than `list --all`. The convention above assumes the one-page and all-pages forms differ only in
 how much they return, whereas here the all-pages form issues potentially thousands of authenticated SOAP calls
