@@ -62,6 +62,10 @@ Straightforward, and most of the correctness lives here because most of the logi
   must produce the distinct answer — registered, document type supported, but not over that profile, listing what
   it does publish — rather than a bare "cannot receive". Also assert the default is the active Peppol AS4 profile
   when `--transport-profile` is omitted.
+- **Dry run must be proven, not assumed.** Two fixtures matter more than the happy path: an `importResult` whose
+  `settings` echoes `dryRun="true"` (report a preview), and one where the attribute is **absent** — simulating a
+  pre-8.6.1 server that ignored the parameter — which must report that a real import was performed. Getting that
+  second case wrong would print a reassuring preview of changes that have already been made.
 - **SMP import results render per participant.** An `importResult` fixture mixing success, warning and error actions
   must produce a per-row table keyed by `participantID`, and the exit code must come from the **highest** error level
   present rather than from the HTTP status. Parse the **XML** form, since that is the only one the server emits.
