@@ -62,6 +62,10 @@ Straightforward, and most of the correctness lives here because most of the logi
   must produce the distinct answer — registered, document type supported, but not over that profile, listing what
   it does publish — rather than a bare "cannot receive". Also assert the default is the active Peppol AS4 profile
   when `--transport-profile` is omitted.
+- **Batch SML failures leave state unchanged.** A `DeleteList` fixture containing one unknown identifier must report
+  that nothing was deleted — not "partially applied" and not a per-row table — and must reproduce the fault message
+  verbatim. Assert the CLI does **not** parse that message for identifiers, since it is implementation text: the test
+  should still pass if the wording changes.
 - **Exactly one valid endpoint.** Three fixtures: one matching endpoint (the answer), zero (cannot receive), and
   **two with overlapping validity windows for the same transport profile** — which must be an error listing both,
   never a silent pick. The last one is the important case, because the library returns the first match without
@@ -102,6 +106,10 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
 - **Signature verification** needs both a positive and, importantly, negative fixtures: a tampered body, a
   signature from an untrusted CA, an expired signing certificate. A signature check that never fails in tests is
   not a tested signature check.
+- **Redirect certificate check.** Three fixtures: a redirect whose destination signing certificate's subject DN
+  matches `CertificateUID` (pass), one that genuinely differs (reported mismatch, showing both values), and one where
+  the two DNs are **the same name in different textual renderings** — different attribute order or spacing. The last
+  must pass, which is what proves the comparison is canonical rather than string equality.
 - **Signed versus unsigned resources.** Only `SignedServiceMetadata` is signed; the `ServiceGroup` listing is not.
   So assert that `verify-signature` requires both a participant and a document type, and that commands reading the
   service group report their output as unauthenticated rather than implying a verified signature. One further test

@@ -63,6 +63,17 @@ Taken from the specs' own normative reference sections, so these names and versi
 | **Peppol Transport / AS4 profile** | Only for the transport profile identifier values and the TLS requirements on AP endpoints. Not needed for any planned feature beyond reporting. |
 | **Peppol MLS specification** | See [Open Questions](Open-Questions) #4. |
 
+## Behaviour established from implementations
+
+Where a specification leaves something open, the answer was taken from the implementation and is labelled as such —
+an implementation detail, not a guarantee.
+
+| Question | Answer | Source |
+|----------|--------|--------|
+| Does a `DeleteList()` containing an unknown identifier delete the valid ones? | **No** — the whole batch is rejected and nothing is removed. Validation completes before the deletion loop, and the service method is `@Transactional (rollbackFor = Exception.class)`. | BDMSL `ManageParticipantIdentifierBusinessImpl.deleteParticipantList` |
+| What does `Redirect/CertificateUID` hold? | The **X.509 Certificate Subject X.500 Name** (subject DN) of the destination SMP's signing certificate, by agreement. The schema documentation's phrase "Subject Unique Identifier" misleadingly suggests the X.509 `subjectUniqueID` field, which is deprecated and unused. | `peppol-smp-types-v1-ext.xsd` plus project agreement |
+| Does the resulting fault identify *which* identifiers were unknown? | The interface contract says no; **BDMSL's fault message does** name them. Surface the message verbatim, never parse it. | same |
+
 ## Confirmed absent
 
 Worth recording, because "we could not find it" and "it does not exist" are different statements and only the
