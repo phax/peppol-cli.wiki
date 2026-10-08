@@ -31,6 +31,7 @@ never cost the user anything — not latency, not output cleanliness, not privac
 | UPD-11 | All outgoing HTTP requests — SMP, SML, Phorm, Directory and the update check — MUST use the User-Agent format defined in UPD-07. |
 | UPD-12 | The configuration MUST support `updatecheck.enabled`, defaulting to `true`, and `updatecheck.url`, defaulting to the URL of UPD-02. |
 | UPD-13 | The behaviour of the update check and the data it transmits MUST be documented in the README and in `peppol --help`. |
+| UPD-14 | The response MAY contain `nssListVersion` and `nssListLastUpdate`, describing the Mozilla NSS root certificate list bundled in the **latest release**. When present, and when the running build's own list is older, the notice SHOULD say so. This MUST NOT replace the local staleness check, which has to work with the update check disabled. |
 
 ### Response schema
 
@@ -42,13 +43,17 @@ The document returned by the URL of UPD-02:
 | `releaseUrl` | string | MUST | An absolute `https` URL where that release can be obtained. |
 | `minSupportedVersion` | string | MAY | The oldest version still supported. Triggers the emphasised notice of UPD-06. |
 | `message` | string | MAY | A short free-text note to show alongside the notice. |
+| `nssListVersion` | string | MAY | The Mozilla NSS root certificate list version bundled in the latest release, e.g. `"2.93"`. See UPD-14. |
+| `nssListLastUpdate` | string | MAY | That list's last-update date, as `YYYY-MM-DD`. |
 
 ```json
 {
   "latestVersion": "1.4.0",
   "releaseUrl": "https://github.com/phax/peppol-cli/releases/tag/v1.4.0",
   "minSupportedVersion": "1.2.0",
-  "message": "1.4.0 fixes SMP redirect handling."
+  "message": "1.4.0 fixes SMP redirect handling.",
+  "nssListVersion": "2.93",
+  "nssListLastUpdate": "2026-12-01"
 }
 ```
 
@@ -69,6 +74,29 @@ markup or as a command.
 Taken together, UPD-07, UPD-08 and UPD-S-01 to UPD-S-03 mean the server cannot distinguish two installations in
 the same country running the same build, by construction rather than by policy. That is the property the privacy
 note of UPD-S-04 should state, because it is what a reader actually wants to know.
+
+### On the NSS list fields
+
+Worth stating what these do and do not buy, because the obvious reading overstates them.
+
+**What they add: a better reason, not a new remedy.** The NSS list is compiled into the binary, so it cannot be
+updated independently of the tool. Learning that the current list is `2.93` while this build carries `2.90`
+therefore leads to exactly the action the update check already recommends — upgrade. The gain is that
+"upgrade: your trust data is three versions behind" is a materially more persuasive message than "upgrade: a newer
+version exists", and it lets a user judge whether the lag matters to them.
+
+**Why they cannot replace the local check.** The update check is disabled by any of three switches (UPD-09), and is
+skipped entirely when offline. A user who has opted out would then get no staleness signal at all. So the local
+six-month threshold stays as the baseline, and these fields refine the message when they happen to be available.
+
+**A release-process coupling to get right.** The values must be derived from the released artifact rather than
+maintained by hand, or `latest.json` will eventually claim a list version the latest release does not actually
+contain — and the client would then report a lag that does not exist. Generating them at release time from the same
+source as the bundle is the only safe arrangement.
+
+**Blocked on the same library gap either way.** The client must know its *own* list version to compare against, and
+`MozillaNSSTrustStore` does not expose one — see [Library Gaps](Library-Gaps). Without that, these fields have
+nothing to be compared with.
 
 ## Notes on three of these
 

@@ -158,6 +158,15 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   empty query (HTTP 400 → exit 2), paging past the 1000-result cap (HTTP 400), and **HTTP 429 with
   `Retry-After: 2`** — the client surfaces this as `PDSearchRateLimitException` with `getRetryAfterSeconds ()`, so the test must prove the CLI backs off on that value rather than retrying
   immediately, because a bulk run that ignores it will get the user rate-limited in production.
+- **NSS list staleness.** With the list's last-update date injected as a fixed value, assert a date five months old
+  produces no warning and seven months old does, that the warning appears only on the TLS check and not on unrelated
+  commands, and that the exit code is unchanged either way. Tested against an injected date, never against the real
+  bundled one, or the test would start failing six months after it was written.
+- **SSL Labs link, never a call.** Assert the emitted URL carries the correct host extracted from the endpoint URL
+  **and `hideResults=on`** — a missing suppression parameter would publish a customer's configuration, so it is worth
+  an explicit assertion rather than trusting the string template. Also assert that **no request is made to
+  ssllabs.com** in any mode, and that `--open` in a headless environment falls back to printing instead of failing. Also assert an endpoint on a non-443 port reports that SSL Labs cannot
+  test it, rather than emitting a link to a different service.
 - **TLS policy checks.** The three checkable policies need fixtures: a self-signed server certificate (POLICY 2
   violation), a certificate from a root outside the Mozilla NSS list (POLICY 1, verified against
   `MozillaNSSTrustStore` rather than the JDK trust store), and a server offering only TLS 1.0/1.1 (a grade-A
