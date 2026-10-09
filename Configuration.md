@@ -75,13 +75,14 @@ Discovery order per platform, first existing file wins (and `peppol config init`
 Cache directory: `$XDG_CACHE_HOME/peppol-cli` or `~/.cache/peppol-cli` on Linux, `~/Library/Caches/peppol-cli`
 on macOS, `%LOCALAPPDATA%\peppol-cli\cache` on Windows — overridable with `peppol.cli.cache.dir`.
 
-The cache directory also holds the optional **Mozilla NSS trust list override** at
-`<cache-dir>/nss/mozilla-nss-root-certs.p12`, with its metadata sidecar
-`<cache-dir>/nss/mozilla-nss-root-certs.properties` (`version`, `lastUpdate`, `sha256`). It is used only when its
-version is strictly newer than the list bundled in `ph-nss` — see
-[the TLS rows in the Feature Catalogue](Feature-Catalogue#endpoint-diagnostics). Note this is the one cache entry
-that is a **trust input** rather than a convenience copy, which is why it is version-gated and hash-checked
-instead of simply preferred over the bundle.
+The cache directory also holds the optional **Mozilla NSS trust list override**, in `<cache-dir>/nss/`. Each
+list is named `mozilla-nss-root-certs-<version>-<yyyy-mm-dd>.p12` — the version and date in the name are what the
+CLI reads — accompanied by `<same name>.p12.sha256`. The directory is scanned, the highest version wins, and a
+list is used only when its version is strictly newer than the one bundled in `ph-nss`; see
+[the TLS rows in the Feature Catalogue](Feature-Catalogue#endpoint-diagnostics). The CLI never downloads or builds
+such a list — it is provisioned out of band. Note this is the one cache entry that is a **trust input** rather
+than a convenience copy, which is why it is version-gated, hash-checked, and why a hash mismatch stops the command
+instead of falling back.
 
 `> TODO(decide): macOS convention. Apple's own location is ~/Library/Application Support, but developer tools on macOS overwhelmingly use ~/.config. The table proposes ~/.config for consistency with Linux; confirm.`
 
@@ -112,7 +113,7 @@ that the common case needs no user configuration at all.
 | Network profile | `peppol.cli.network.<net>.sml.zone`, `.sml.management.url`, `.directory.url`, `.truststore.path`, `.truststore.password`. Defaults come from `peppol-commons`: the **SMP trust store** (`PeppolTrustStores.Config2025.TRUSTSTORE_SMP_PRODUCTION` / `TRUSTSTORE_SMP_TEST`) is used for SMP, SML and Directory connections alike — one current G3/PKCS12 trust store rather than several. These keys exist only to override it. |
 | Own key material | `peppol.cli.keystore.path`, `.type`, `.password`, `.key.alias`, `.key.password` — used for SML/SMP write operations and TLS client authentication |
 | Truststore override | `peppol.cli.truststore.path`, `.type`, `.password` |
-| NSS trust list | `peppol.cli.tls.nss.file` — an explicit path to a Mozilla NSS PKCS#12 trust list, used as given. Without it the CLI looks for `<cache-dir>/nss/mozilla-nss-root-certs.p12` and uses it only if it is newer than the bundled list. |
+| NSS trust list | `peppol.cli.tls.nss.file` — an explicit path to a Mozilla NSS PKCS#12 trust list. It is held to the same newer-than-bundled test as a discovered list and refused if it fails, so the filename must carry a readable version. Without it the CLI scans `<cache-dir>/nss/`. |
 | CSR generation | `peppol.cli.csr.format` (default `both`), `peppol.cli.csr.generation` (default `g3`) |
 | Revocation checking | `peppol.cli.revocation.mode` (default `crl-before-ocsp`, matching `CertificateRevocationCheckerDefaults`), `peppol.cli.revocation.soft.fail` (default `false`), `peppol.cli.revocation.cache.enabled` (default `true`), `peppol.cli.revocation.cache.duration` (default `6h`) |
 | phoss-SMP write | `peppol.cli.phoss.smp.url`, `.auth.type`, `.username`, `.password`. `> TODO(decide): keep the neutral peppol.cli.smp.* key names, or rename to match the phoss-smp area? Renaming is clearer but the keys also configure nothing else, so it may be needless churn.` |

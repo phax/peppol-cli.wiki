@@ -282,12 +282,16 @@ and a second code path for data that has none. The NSS list is a PKCS#12 loaded 
 costs one resolution step. Where the data format allows it and the data ages faster than the release cycle,
 overriding is worth the rules it needs; where it does not, it is not.
 
-**Decision.** The effective list is chosen **by version, not by precedence**. A list discovered at
-`<cache-dir>/nss/mozilla-nss-root-certs.p12` is used only if its version is strictly higher than the bundled
-list's; equal or lower, and the bundle is used. The bundled list is a floor. A file named explicitly with
-`--nss-truststore` or `peppol.cli.tls.nss.file` is used as given, with a warning when it is older, because that
-is an instruction rather than a discovery. Versions compare numerically via `com.helger.base.version.Version`,
-never as strings.
+**Decision.** The effective list is chosen **by version, not by precedence**, and the rule admits no
+exemption. A list found in `<cache-dir>/nss/` is used only if its version is strictly higher than the bundled
+list's; equal or lower, and the bundle is used. A file named explicitly with `--nss-truststore` or
+`peppol.cli.tls.nss.file` is held to the same test and **refused** when it does not pass, rather than being
+honoured as an instruction — naming a file does not make a downgrade safe, and an exemption would mean the one
+rule protecting the floor could be waived with a flag. The version is carried in the filename
+(`mozilla-nss-root-certs-<version>-<yyyy-mm-dd>.p12`), with integrity in a `.sha256` beside it following
+`ph-nss`'s own convention; a name that does not parse is not a candidate. Versions compare numerically via
+`com.helger.base.version.Version`, never as strings. The list is provisioned out of band only: the CLI never
+fetches or builds one.
 
 **Consequences.**
 - Trust data can be upgraded locally but never downgraded. This is the whole point: an old list's real hazard is
@@ -296,7 +300,7 @@ never as strings.
 - A dropped file cannot quietly weaken the tool. Without the floor, "newest wins" would make a trust downgrade a
   file copy away in a directory that every process running as the user can write.
 - The comparison needs a version on both sides, which `ph-nss` does not currently expose. [Library gap 8](Library-Gaps)
-  moves from cosmetic to blocking, and a local list without a parseable sidecar is not a candidate at all.
+  moves from cosmetic to blocking, and a local list whose filename does not parse is not a candidate at all.
 - Every report that depends on the list — the TLS policy check, the six-month staleness warning, the update
   check's NSS remark, `peppol config show` — must name the **effective** list and its source, since two machines
   can now disagree with no visible cause.

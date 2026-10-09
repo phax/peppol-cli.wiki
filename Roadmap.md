@@ -57,9 +57,9 @@ confirmation and dry-run conventions settled before it starts.
 | Item | Notes |
 |------|-------|
 | phoss-SMP write | Create, update and delete participants and endpoints via the phoss-SMP write API, in the `phoss-smp` area. |
-| SML | SMP record read/create/update/delete, participant add/remove (single and `CreateList`/`DeleteList` batch), `List()` paging, and the two-step migration with key generation. All authenticated via mTLS. |
+| SML | SMP record read/create/update/delete, participant add/remove (single and `CreateList`/`DeleteList` batch), `List()` paging, `peppol sml cert-change` (a labelled **BDMSL extension**, not SML 1.3.0), and the two-step migration with key generation. All authenticated via mTLS. |
 | Bulk | `peppol bulk lookup` over a CSV, plus SMP bulk import and export. |
-| Safety rails | `--dry-run`, and an explicit confirmation or `--yes` for every destructive action. `> TODO(decide): make --dry-run the default for write commands?` |
+| Safety rails | `--dry-run`, and an explicit confirmation or `--yes` for every destructive action — with `--yes` **mandatory** for `bulk` writes, which also prompt when stdin is a TTY. `> TODO(decide): make --dry-run the default for write commands?` |
 | Test tier T5 | Live write tests against project-owned test-network resources, manually approved. **Blocked** unless such resources exist — see [Testing Strategy](Testing-Strategy). |
 
 **M3 is done when** an SMP operator can do their routine participant maintenance without the web UI.

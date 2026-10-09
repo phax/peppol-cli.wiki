@@ -68,7 +68,11 @@ Straightforward, and most of the correctness lives here because most of the logi
   second case wrong would print a reassuring preview of changes that have already been made.
 - **SMP import results render per participant.** An `importResult` fixture mixing success, warning and error actions
   must produce a per-row table keyed by `participantID`, and the exit code must come from the **highest** error level
-  present rather than from the HTTP status. Parse the **XML** form, since that is the only one the server emits.
+  present rather than from the HTTP status. **Both formats need a fixture**, since 8.6.1 negotiates the response and
+  anything older always answers XML: the identical action list in XML and in JSON must produce the identical table
+  and exit code. The dispatch assertion is the one that would otherwise be missed — given a request for JSON and an
+  XML response, as a pre-8.6.1 server returns, the CLI must parse it rather than fail, which is only true if it keys
+  off the response `Content-Type` instead of what it asked for.
 - **Batch SML failures leave state unchanged.** A `DeleteList` fixture containing one unknown identifier must report
   that nothing was deleted — not "partially applied" and not a per-row table — and must reproduce the fault message
   verbatim. Assert the CLI does **not** parse that message for identifiers, since it is implementation text: the test
@@ -163,17 +167,25 @@ The rule: **no test above T3 may touch the network**, so recorded fixtures carry
   commands, and that the exit code is unchanged either way. Tested against an injected date, never against the real
   bundled one, or the test would start failing six months after it was written.
 - **NSS trust list resolution.** The version gate decides which roots the tool trusts, so it needs its own tests
-  rather than being exercised incidentally. With a temporary cache directory and synthetic sidecars: a local list
-  **newer** than the bundle is used; **equal** and **older** ones are ignored in favour of the bundle; and the
-  reason is reported in each case. The numeric comparison needs an explicit case — a local `2.100` against a
-  bundled `2.90` **must** be selected, which is precisely the pair a string comparison gets wrong and the one a
-  test written only with single-digit minors would never catch. Then the rejection paths, all of which must fall
-  back to the bundle with a warning and an unchanged exit code: no sidecar, unparseable `version`, `sha256`
-  mismatch against the PKCS#12, a PKCS#12 that will not open with the expected password, and an empty trust store.
-  Finally the instruction path: a file named with `--nss-truststore` is used even when older, and the same broken
-  files named explicitly are **errors** rather than warnings. Two assertions guard the reporting: the output names
-  the source it used in every one of these cases, and no test asserts against the real bundled version, or the
-  suite will need editing on each `ph-nss` upgrade.
+  rather than being exercised incidentally. With a temporary cache directory holding synthetic lists named
+  `mozilla-nss-root-certs-<version>-<date>.p12`: a list **newer** than the bundle is used; **equal** and **older**
+  ones are ignored in favour of the bundle; and the reason is reported in each case. Because discovery scans the
+  directory, a case with **several** lists present must select the highest version rather than the first or the
+  newest by file timestamp. The numeric comparison needs an explicit case — a local `2.100` against a bundled
+  `2.90` **must** be selected, which is precisely the pair a string comparison gets wrong and the one a test
+  written only with single-digit minors would never catch.
+
+  Then the two rejection classes, which must not be conflated. A **`sha256` mismatch stops the command** with
+  exit 6 and no fallback — assert that specifically, since the natural implementation is to treat it as one more
+  unusable file. Everything else falls back to the bundle with a warning and an unchanged exit code: a filename
+  that does not parse, an absent `.sha256`, a PKCS#12 that will not open with the expected password, an empty
+  trust store, and a version at or below the bundle.
+
+  Finally the instruction path, which is where the rule is easiest to get wrong: a file named with
+  `--nss-truststore` is held to the **same** version gate and must be **refused**, not honoured, when it is older
+  or equal — and a named file whose name carries no readable version must exit 2 rather than being used
+  unchecked. Two assertions guard the reporting: the output names the source it used in every one of these cases,
+  and no test asserts against the real bundled version, or the suite will need editing on each `ph-nss` upgrade.
 - **SSL Labs link, never a call.** Assert the emitted URL carries the correct host extracted from the endpoint URL
   **and `hideResults=on`** — a missing suppression parameter would publish a customer's configuration, so it is worth
   an explicit assertion rather than trusting the string template. Also assert that **no request is made to
@@ -225,7 +237,14 @@ For **every** command, assert all three of: stdout, stderr, exit code.
 
 **JSON contract tests** are golden-file based: one committed expected document per command, per scenario. A change
 to the envelope then shows up as a failing diff, which is the mechanism that makes the "stable contract" claim in
-[CLI Conventions](CLI-Conventions) enforceable rather than aspirational. `> TODO(decide): also generate and publish a JSON Schema per command and validate the golden files against it? It would catch drift the golden files alone would not.`
+[CLI Conventions](CLI-Conventions) enforceable rather than aspirational.
+
+Commands that support `--output jsonl` need a golden file for **both** serialisations, and one assertion that the
+golden files alone will not give: every envelope field present in the `json` form must appear in the `jsonl`
+header or trailer, since the two are one contract and the easy mistake is to add a field to the document form and
+forget the stream. Two more are worth asserting outright — that each line is independently parseable, so a
+consumer reading line by line never needs the next line to make sense of this one, and that a stream cut off
+mid-run has **no trailer**, which is how a consumer distinguishes a crashed run from a clean one. `> TODO(decide): also generate and publish a JSON Schema per command and validate the golden files against it? It would catch drift the golden files alone would not.`
 
 **Write commands** are tested here for their safety rails, with a stub SMP: that `--dry-run` performs no request
 at all, that a destructive command without confirmation exits non-zero having done nothing, and that `--yes`

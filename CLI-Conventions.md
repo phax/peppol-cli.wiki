@@ -29,7 +29,7 @@ in its output which rule set it applied — so the two areas can never appear to
 | `procid` | Process identifier validation | `peppol procid validate` |
 | `spid` | Service Provider ID and Seat ID handling | `peppol spid validate`, `peppol spid seat`, `peppol spid main-id` |
 | `dns` | Hash calculation and the DNS resolution chain | `peppol dns hash`, `peppol dns resolve` |
-| `sml` | SML queries and registrations | `peppol sml query`, `peppol sml register-smp` |
+| `sml` | SML queries and registrations. One command, `peppol sml cert-change`, is a **BDMSL extension** rather than SML 1.3.0, and says so in its help and output | `peppol sml query`, `peppol sml register-smp` |
 | `smp` | SMP read, per Peppol SMP 1.4.0 | `peppol smp lookup`, `peppol smp can-receive` |
 | `phoss-smp` (alias `phosssmp`) | SMP administration via the phoss-SMP write API | `peppol phoss-smp create-participant`, `peppol phoss-smp set-endpoint` |
 | `dir` | Peppol Directory | `peppol dir search`, `peppol dir businesscard` |
@@ -67,10 +67,10 @@ Valid on every command; area-specific options never reuse these names for a diff
 |--------|--------|---------|---------|
 | `--network` | `test`, `prod` | **`prod`** | Selects the network profile (SML zone, Directory URL, trust anchors). Production is the default because the overwhelming majority of use is looking up real participants; `--network test` is the deliberate act. |
 | `--config <file>` | path | see [Configuration](Configuration) | Use this config file instead of the discovered one. |
-| `--output` | `text`, `json` | `text` | Output format. `text` is for humans, `json` is the machine contract. |
+| `--output` | `text`, `json`, `jsonl` | `text` | Output format. `text` is for humans, `json` is the machine contract, `jsonl` is the streaming form of it for commands that produce many rows. |
 | `--verbose`, `-v` | repeatable | off | `-v` adds progress detail, `-vv` adds wire-level detail. Always on stderr. |
 | `--quiet`, `-q` | flag | off | Suppress everything but the result and errors. |
-| `--no-cache` | flag | off | Bypass the local code list / metadata cache for this run. |
+| `--no-cache` | flag | off | Bypass the caches this run would otherwise use: the **revocation result cache** (6 hours, the one that can genuinely return a stale verdict), the in-process DNS cache and the DNSSEC key cache. It does **not** clear the operating system's resolver cache, and there is no code list cache to bypass — the code lists are compiled in. See [Feature Catalogue](Feature-Catalogue#dns--discovery). |
 | `--connect-timeout <duration>` | e.g. `10s` | **`10s`** | How long to wait for a connection to be established. A host that is down should fail fast. |
 | `--read-timeout <duration>` | e.g. `2m` | **`2m`** | How long to wait for a response once connected. Generous on purpose: a Phorm validation of a large document, or a slow SMP, can legitimately take a while, and killing a request that would have succeeded is worse than waiting. |
 | `--dnssec` / `--no-dnssec` | flag | **on** | Validate the DNS resolution chain with DNSSEC. **On by default** — see [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default) — and global rather than per-command, because every command that resolves a participant depends on it. On failure the command fails; there is no silent fallback. |
@@ -85,7 +85,7 @@ Every option also has an environment-variable form; see [Configuration](Configur
 
 ## Streams
 
-- **stdout** carries the result, and nothing else. In `--output json` stdout is a single valid JSON document.
+- **stdout** carries the result, and nothing else. In `--output json` stdout is a single valid JSON document. In `--output jsonl` it is one JSON document **per line** — a header, the rows, then a trailer — which is a separate format rather than an exception to that rule.
 - **stderr** carries progress, warnings, log output and error messages, in every output mode.
 
 This split is what makes `peppol ... --output json | jq` safe.
@@ -158,6 +158,7 @@ Rules:
   }
   ```
 - `result` is command-specific; the envelope is not.
+- `--output jsonl` carries the **same** envelope fields, split across a header line and a trailer line with the rows between, and is held to the same `schemaVersion` discipline. It is a second serialisation of this contract, not a relaxation of it: a field cannot appear in one form and not the other.
 - Compatibility: fields are added, never removed or repurposed, within one `schemaVersion`. A breaking change
   increments `schemaVersion` and is announced in the release notes.
 - Machine-readable `code` values in `messages` are part of the contract; the human `text` is not.
@@ -225,6 +226,7 @@ With `--network` defaulting to production, the entire safety burden for state-ch
 rails rather than on the network selector. That makes them non-negotiable:
 
 - Every SML and `phoss-smp` write command requires an explicit confirmation or `--yes`, and supports `--dry-run`.
+- **A `bulk` write is stricter: `--yes` is mandatory**, and the confirmation prompt is *additionally* shown when stdin is a TTY. Without the flag the command exits 2 without sending anything. Bulk writes mostly run unattended, where a prompt cannot be answered and would only hang the job — so the gate has to be something a job definition can carry and a reviewer can see.
 - A destructive command prints what it is about to affect **before** asking — for `sml smp delete` that means the
   blast radius, since deleting an SMP registration detaches every participant under it.
 - The resolved network is named in the confirmation prompt and in the output of every write command, so "I thought
