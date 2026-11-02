@@ -156,3 +156,9 @@ These came out of drafting and need an owner:
    casually.
 6. **Deprecation handling.** Does using a deprecated participant scheme or document type warrant a warning at
    exit 0, or its own exit code?
+7. ~~**Rotating the update-check signing certificate.**~~ **Resolved: a project PKI, with only the root embedded.**
+   The signer certificate chains to a long-lived root compiled into the tool, so signers and issuing CAs can be
+   exchanged freely. The alternatives considered were shipping the next certificate in advance and a
+   rollover statement delivered in the signed response; the latter would have created a writable trust anchor.
+   See [ADR-011](Decisions#adr-011-the-update-check-is-signed-through-a-project-pki). What remains open — chain
+   delivery, revocation, root lifetime and key custody — is listed there.

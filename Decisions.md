@@ -18,6 +18,7 @@ Status values: `proposed` · `accepted` · `deferred` · `rejected` · `supersed
 | [ADR-008](Decisions#adr-008-apache-license-20) | Apache License 2.0 | accepted |
 | [ADR-009](Decisions#adr-009-dnssec-validation-on-by-default) | DNSSEC validation on by default | accepted |
 | [ADR-010](Decisions#adr-010-the-local-nss-trust-list-may-only-be-newer) | The local NSS trust list may only be newer | accepted |
+| [ADR-011](Decisions#adr-011-the-update-check-is-signed-through-a-project-pki) | The update check is signed through a project PKI | accepted |
 
 ---
 
@@ -306,5 +307,37 @@ fetches or builds one.
   can now disagree with no visible cause.
 - A corrupt or stale file in a cache directory degrades to the bundle with a warning rather than failing the
   command. The fallback is to the safer input, so there is no reason to make it fatal.
+
+**Status.** accepted
+
+---
+
+## ADR-011: The update check is signed through a project PKI
+
+**Context.** `latest.json` tells the user which release to download and prints a server-controlled `message`, so
+it has to be authenticated (UPD-15). A signature needs a key the tool trusts, and that key will eventually have to
+change: certificates expire, and keys get retired or compromised. If the tool embedded the signing certificate
+itself, every rotation would break every installed copy at once, and by UPD-17 each of them would tell its user to
+download manually.
+
+**Decision.** The project operates its **own small PKI**. The tool embeds only a long-lived **root** certificate.
+The response is signed with a signer certificate that **chains to that root**, directly or through an issuing CA,
+and the tool verifies the signature and the chain. Signer certificates and issuing CAs can therefore be exchanged
+on the server side without any client change; only the root is fixed in the tool.
+
+**Consequences.**
+- UPD-19 is met by construction for everything below the root: replacing the signer or an issuing CA needs no
+  release of `peppol-cli`.
+- The root becomes the one thing that must never be lost or compromised. Its lifetime and where its private key
+  lives have to be chosen with that in mind; a long validity is the point, and an offline key is the usual answer.
+- A rotated root is still a client change. That residual case falls back to the manual download of UPD-17, and the
+  root's validity period has to be long enough that this is rare in practice.
+- Unlike the rollover-statement alternative in [Open Questions](Open-Questions) #12, there is **no writable trust
+  anchor** on the user's machine: the only trust input is the root compiled into the build, so the
+  [ADR-010](Decisions#adr-010-the-local-nss-trust-list-may-only-be-newer) downgrade hazard does not arise.
+- Chain validation brings the usual obligations: validity dates and revocation of the signer have to be handled,
+  and the tool has to decide what a failure of each means. All of them end in UPD-16, never in a fallback.
+- `> TODO(decide): how the signer certificate chain reaches the client (inside the signed document, or beside it), whether intermediates are always sent, and whether revocation is checked at all or short-lived signer certificates are used instead.`
+- `> TODO(decide): the root certificate's validity period, the custody of its key, and the signature format already open in Requirements.`
 
 **Status.** accepted

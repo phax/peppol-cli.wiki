@@ -32,6 +32,11 @@ never cost the user anything — not latency, not output cleanliness, not privac
 | UPD-12 | The configuration MUST support `updatecheck.enabled`, defaulting to `true`, and `updatecheck.url`, defaulting to the URL of UPD-02. |
 | UPD-13 | The behaviour of the update check and the data it transmits MUST be documented in the README and in `peppol --help`. |
 | UPD-14 | The response MAY contain `nssListVersion` and `nssListLastUpdate`, describing the Mozilla NSS root certificate list bundled in the **latest release**. When present, and when the running build's own list is older, the notice SHOULD say so. This MUST NOT replace the local staleness check, which has to work with the update check disabled. |
+| UPD-15 | The response MUST be signed. The tool MUST contain a root certificate, MUST verify the signature over the response against a signer certificate that chains to that root, and MUST do so before using any member of the response. See [ADR-011](Decisions#adr-011-the-update-check-is-signed-through-a-project-pki). The signature format is not yet decided; see [Update check signature](Requirements#update-check-signature). |
+| UPD-16 | If the signature is missing or does not match, the entire response MUST be disregarded: no member of it, including `latestVersion`, `releaseUrl`, `message` and the NSS fields, may be used or shown. |
+| UPD-17 | On a signature mismatch the tool MUST print a one-line notice to **stderr**, under the same TTY condition as UPD-05, recommending a manual download of the latest release. The download location MUST be compiled into the tool; it MUST NOT be taken from the unverified response. |
+| UPD-18 | A signature failure MUST NOT affect the command output or its exit code. |
+| UPD-19 | The signer certificate and any issuing CA MUST be replaceable without a release of the tool. Only the embedded root is fixed. See [ADR-011](Decisions#adr-011-the-update-check-is-signed-through-a-project-pki). |
 
 ### Response schema
 
@@ -61,6 +66,23 @@ Consequences of UPD-03 worth stating explicitly: a response that cannot be parse
 MUST be treated exactly like a network error under UPD-04 — silently ignored. `message` is server-controlled free
 text, so it MUST be printed as a single line with control characters stripped, and MUST NOT be interpreted as
 markup or as a command.
+
+### Update check signature
+
+Without a signature, `latest.json` is an unauthenticated instruction channel: whoever can answer the request — a
+compromised host, a hostile network, a captive portal — decides which URL the tool tells the user to download
+from, and what `message` it prints. TLS alone protects the transport, not the content as the publisher intended it.
+Hence UPD-15 to UPD-19.
+
+**Mismatch is not a network error.** UPD-04 and the consequence of UPD-03 say an unusable response is silently
+ignored. A signature failure is the one exception (UPD-17): the response *was* received and *failed
+verification*, which is either a signing mistake on the server side or tampering, and in both cases the user is
+better served by hearing it. The notice therefore points at a hard-coded manual download and nothing else.
+
+**What the notice must not do.** It must not repeat anything from the rejected response, and it must not offer to
+"retry without verification". A fallback to unverified data would make the check pointless.
+
+`> TODO(decide): the signature format. Candidates are a detached signature served beside latest.json, or a signed JWS wrapper around the document. Not chosen here; it determines the response schema and how UPD-03's "unknown members MUST be ignored" interacts with the signed bytes.`
 
 ### Update check endpoint (server side)
 
