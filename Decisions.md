@@ -60,7 +60,7 @@ A CLI has neither the message history nor a legitimate claim to the submitting i
 - Operators keep using their AP's reporting facility, which is where the source data is.
 - Open, deliberately not decided here: whether *local, read-only* helpers (validate a report file, pretty-print
   one) would be acceptable, since they need no identity and no submission. If wanted, that is a new ADR.
-- `> TODO(verify): the current specification names, versions and submission channel, so this entry names them correctly`
+- The reports are transmitted via AS4 towards OpenPeppol, which is out of scope for the CLI anyway (see [[Vision and scope]]).
 
 **Status.** accepted
 
